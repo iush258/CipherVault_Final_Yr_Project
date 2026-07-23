@@ -45,7 +45,7 @@ The system uses **Elliptic Curve Cryptography (ECC)** for secure key management 
 - PostgreSQL / MySQL
 
 ### Cloud Storage
-- AWS S3 / Firebase Storage
+- AWS S3 / Firebase Storage / MinIO for development
 
 ### Cryptography
 - AES-256
