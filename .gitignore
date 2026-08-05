@@ -1,7 +1,33 @@
+# Python
 venv/
+.venv/
 __pycache__/
-.env
-.pytest_cache/
-.idea/
-.vscode/
 *.pyc
+
+# Environment
+.env
+
+# Alembic cache
+*.sqlite3
+
+# VS Code
+.vscode/
+
+# Python cache
+.pytest_cache/
+
+# Docker
+*.log
+
+# OS
+.DS_Store
+Thumbs.db
+
+# IDE
+.idea/
+
+# MinIO data (if mounted locally)
+minio_data/
+
+# PostgreSQL data
+postgres_data/
