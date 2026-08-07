@@ -58,7 +58,7 @@ class Folder(Base):
     # =========================
     # Relationship with Files
     # =========================
-    files: Mapped[list["File"]] = relationship(
+    files: Mapped[list["Files"]] = relationship(
         "File",
         back_populates="folder",
         cascade="all, delete-orphan",
