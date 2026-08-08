@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { Card } from '../../components/ui/Card';

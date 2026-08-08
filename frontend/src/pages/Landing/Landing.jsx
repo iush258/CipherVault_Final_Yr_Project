@@ -1,5 +1,7 @@
+'use client';
+
 import React, { useState } from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { motion, AnimatePresence } from 'framer-motion';
 import { useTheme } from '../../context/ThemeContext';
 import { useAuth } from '../../context/AuthContext';
@@ -57,8 +59,8 @@ export const Landing = () => {
     },
     {
       icon: Zap,
-      title: 'Fast Performance',
-      desc: 'Highly optimized multi-thread AES engines in Javascript execute encryption locally in milliseconds.'
+      title: 'AES-256-GCM Authenticated Encryption',
+      desc: 'GCM mode simultaneously encrypts and authenticates every file block, eliminating the need for a separate integrity hash.'
     }
   ];
 
@@ -66,7 +68,7 @@ export const Landing = () => {
     { step: '01', title: 'Local Key Generation', desc: 'Asymmetric ECC keys are created instantly in your browser session.' },
     { step: '02', title: 'AES-256 Symmetric Locking', desc: 'Each file is locked with a unique symmetric key before it is transmitted.' },
     { step: '03', title: 'Re-encryption Share Ring', desc: 'Share requests create re-encryption packets for target user keys without decrypting file data.' },
-    { step: '04', title: 'SHA-256 Integrity Verification', desc: 'On download, the file hash is evaluated to ensure absolute zero-tamper protection.' }
+    { step: '04', title: 'AES-256-GCM Integrity Tag', desc: 'GCM mode produces an authentication tag on every encrypted block, guaranteeing tamper-proof integrity without a separate hash step.' }
   ];
 
   const faqs = [
@@ -95,7 +97,7 @@ export const Landing = () => {
           <div className="hidden md:flex items-center gap-8 text-sm font-semibold text-slate-600 dark:text-slate-400">
             <a href="#features" className="hover:text-blue-500 dark:hover:text-blue-400 transition-colors">Features</a>
             <a href="#workflow" className="hover:text-blue-500 dark:hover:text-blue-400 transition-colors">How it Works</a>
-            <a href="#pricing" className="hover:text-blue-500 dark:hover:text-blue-400 transition-colors">Pricing</a>
+
             <a href="#faq" className="hover:text-blue-500 dark:hover:text-blue-400 transition-colors">FAQs</a>
           </div>
 
@@ -106,7 +108,7 @@ export const Landing = () => {
             >
               {isDark ? <Sun className="w-4 h-4 text-amber-400" /> : <Moon className="w-4 h-4" />}
             </button>
-            <Link to={isAuthenticated ? "/dashboard" : "/login"}>
+            <Link href={isAuthenticated ? "/dashboard" : "/login"}>
               <Button size="sm">
                 {isAuthenticated ? 'Go to Console' : 'Access Vault'}
               </Button>
@@ -144,9 +146,9 @@ export const Landing = () => {
             <div className="flex flex-col gap-4 text-sm font-semibold text-slate-600 dark:text-slate-400">
               <a href="#features" onClick={() => setMobileMenuOpen(false)} className="hover:text-blue-500">Features</a>
               <a href="#workflow" onClick={() => setMobileMenuOpen(false)} className="hover:text-blue-500">How it Works</a>
-              <a href="#pricing" onClick={() => setMobileMenuOpen(false)} className="hover:text-blue-500">Pricing</a>
+
               <a href="#faq" onClick={() => setMobileMenuOpen(false)} className="hover:text-blue-500">FAQs</a>
-              <Link to={isAuthenticated ? "/dashboard" : "/login"} onClick={() => setMobileMenuOpen(false)}>
+              <Link href={isAuthenticated ? "/dashboard" : "/login"} onClick={() => setMobileMenuOpen(false)}>
                 <Button className="w-full">
                   {isAuthenticated ? 'Dashboard' : 'Sign In'}
                 </Button>
@@ -172,7 +174,7 @@ export const Landing = () => {
             className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Introducing Zero-Knowledge sharing with Proxy Re-Encryption</span>
+            <span>Open-Source · Zero-Knowledge · AES-256-GCM Authenticated Encryption</span>
           </motion.div>
 
           <motion.h1 
@@ -199,7 +201,7 @@ export const Landing = () => {
             transition={{ duration: 0.5, delay: 0.3 }}
             className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4"
           >
-            <Link to="/register">
+            <Link href="/register">
               <Button size="lg" className="px-8 flex items-center gap-2">
                 Create Secure Account <ArrowRight className="w-4 h-4" />
               </Button>
@@ -306,83 +308,7 @@ export const Landing = () => {
         </div>
       </section>
 
-      {/* Pricing Cards */}
-      <section id="pricing" className="py-20 max-w-7xl mx-auto px-4 sm:px-6 lg:px-8">
-        <div className="text-center space-y-3 mb-16">
-          <h2 className="text-2xl sm:text-3xl font-extrabold font-sans">Transparent Crypto-Storage Plans</h2>
-          <p className="text-sm text-slate-500 dark:text-slate-400">
-            Sovereign storage plans built to scale with developers and secure organizations.
-          </p>
-        </div>
 
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-6 max-w-5xl mx-auto">
-          
-          {/* Card 1 */}
-          <Card className="flex flex-col justify-between p-6">
-            <div className="space-y-4">
-              <span className="text-xs font-extrabold uppercase text-slate-400">Personal Dev</span>
-              <div className="flex items-baseline gap-1 text-slate-800 dark:text-slate-100">
-                <span className="text-3xl font-extrabold">$0</span>
-                <span className="text-xs text-slate-500">/ forever</span>
-              </div>
-              <p className="text-xs text-slate-500">Perfect plan to secure individual keys, credential files, and tax records.</p>
-              <ul className="text-xs space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-slate-600 dark:text-slate-400">
-                <li>• 10 GB Zero-Knowledge space</li>
-                <li>• ECC Keypair verification</li>
-                <li>• Max upload size: 100MB</li>
-              </ul>
-            </div>
-            <Link to="/register" className="mt-8">
-              <Button variant="outline" className="w-full">Sign Up Free</Button>
-            </Link>
-          </Card>
-
-          {/* Card 2 */}
-          <Card className="flex flex-col justify-between p-6 border-blue-500 dark:border-blue-500/50 shadow-blue-500/5 relative before:absolute before:top-0 before:left-0 before:right-0 before:h-1 before:bg-blue-600">
-            <div className="space-y-4">
-              <span className="text-xs font-bold uppercase text-blue-500 flex items-center gap-1.5">
-                Popular <Sparkles className="w-3 h-3" />
-              </span>
-              <div className="flex items-baseline gap-1 text-slate-800 dark:text-slate-100">
-                <span className="text-3xl font-extrabold">$12</span>
-                <span className="text-xs text-slate-500">/ month</span>
-              </div>
-              <p className="text-xs text-slate-500">Robust secure sharing logs, proxy re-encryption, and larger files.</p>
-              <ul className="text-xs space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-slate-600 dark:text-slate-400">
-                <li>• 250 GB Encrypted Space</li>
-                <li>• Full Proxy Re-Encryption Sharing</li>
-                <li>• Live Intrusion Detection Dashboard</li>
-                <li>• Priority API endpoints</li>
-              </ul>
-            </div>
-            <Link to="/register" className="mt-8">
-              <Button className="w-full">Upgrade Dev Pro</Button>
-            </Link>
-          </Card>
-
-          {/* Card 3 */}
-          <Card className="flex flex-col justify-between p-6">
-            <div className="space-y-4">
-              <span className="text-xs font-extrabold uppercase text-slate-400">Sovereign Enterprise</span>
-              <div className="flex items-baseline gap-1 text-slate-800 dark:text-slate-100">
-                <span className="text-3xl font-extrabold">$49</span>
-                <span className="text-xs text-slate-500">/ month</span>
-              </div>
-              <p className="text-xs text-slate-500">Dedicated cloud storage buckets and team roles management.</p>
-              <ul className="text-xs space-y-2 pt-4 border-t border-slate-100 dark:border-slate-800/80 text-slate-600 dark:text-slate-400">
-                <li>• 2 TB Dedicated bucket storage</li>
-                <li>• Custom Cloud Provider integration</li>
-                <li>• Advanced honeypots and threat triggers</li>
-                <li>• SLA support</li>
-              </ul>
-            </div>
-            <Link to="/register" className="mt-8">
-              <Button variant="outline" className="w-full">Contact Security</Button>
-            </Link>
-          </Card>
-
-        </div>
-      </section>
 
       {/* Testimonials */}
       <section className="py-20 bg-slate-100/50 dark:bg-slate-900/20 border-y border-slate-200/50 dark:border-slate-800/50">

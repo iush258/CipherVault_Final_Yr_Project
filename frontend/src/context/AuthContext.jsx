@@ -1,3 +1,4 @@
+'use client';
 import React, { createContext, useContext, useState, useEffect } from 'react';
 
 const AuthContext = createContext();
@@ -18,10 +19,12 @@ const generateMockECCKeys = () => {
 };
 
 export const AuthProvider = ({ children }) => {
-  const [user, setUser] = useState(() => {
+  const [user, setUser] = useState(null);
+
+  useEffect(() => {
     const saved = localStorage.getItem('ciphervault_user');
-    return saved ? JSON.parse(saved) : null;
-  });
+    if (saved) setUser(JSON.parse(saved));
+  }, []);
   const [keys, setKeys] = useState(null);
   const [securityScore, setSecurityScore] = useState(94);
   const [loading, setLoading] = useState(false);

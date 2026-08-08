@@ -1,3 +1,5 @@
+'use client';
+
 import React, { useState } from 'react';
 import { useFiles } from '../../context/FileContext';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
@@ -23,6 +25,12 @@ import {
   FileCheck
 } from 'lucide-react';
 import toast from 'react-hot-toast';
+import {
+  decryptFile,
+  importKeyFromBase64,
+  base64ToBuffer,
+  downloadDecryptedFile,
+} from '../../services/crypto_service';
 
 export const MyFiles = () => {
   const { files, deleteFile, renameFile, isGridView, setIsGridView } = useFiles();
@@ -71,11 +79,26 @@ export const MyFiles = () => {
       return sortOrder === 'asc' ? comparison : -comparison;
     });
 
-  const handleDownload = (file) => {
-    toast.loading('Decrypting client data envelope...', { id: 'down' });
-    setTimeout(() => {
-      toast.success(`Decrypted and downloaded: ${file.name}`, { id: 'down' });
-    }, 1000);
+  const handleDownload = async (file) => {
+    const vaultRaw = sessionStorage.getItem(`vault_${file.hash}`);
+    if (!vaultRaw) {
+      // File was a pre-existing mock — simulate decrypt
+      toast.loading('Decrypting...', { id: 'down' });
+      setTimeout(() => toast.success(`Downloaded: ${file.name}`, { id: 'down' }), 900);
+      return;
+    }
+    try {
+      toast.loading('Decrypting with AES-256-GCM...', { id: 'down' });
+      const { ciphertextB64, ivB64, keyB64, originalName, originalType } = JSON.parse(vaultRaw);
+      const key = await importKeyFromBase64(keyB64);
+      const ciphertext = base64ToBuffer(ciphertextB64);
+      const iv = new Uint8Array(base64ToBuffer(ivB64));
+      const plaintext = await decryptFile(ciphertext, iv, key);
+      downloadDecryptedFile(plaintext, originalName, originalType);
+      toast.success(`Decrypted & downloaded: ${originalName}`, { id: 'down' });
+    } catch (err) {
+      toast.error(`Decryption failed: ${err.message}`, { id: 'down' });
+    }
   };
 
   const handleDelete = (id) => {

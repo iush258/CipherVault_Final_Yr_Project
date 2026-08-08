@@ -1,5 +1,7 @@
+'use client';
+
 import React from 'react';
-import { Link } from 'react-router-dom';
+import Link from 'next/link';
 import { useAuth } from '../../context/AuthContext';
 import { useFiles } from '../../context/FileContext';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
@@ -59,12 +61,12 @@ export const Dashboard = () => {
             </p>
           </div>
           <div className="flex gap-2">
-            <Link to="/upload">
+            <Link href="/upload">
               <Button size="sm" variant="secondary" icon={UploadCloud} className="bg-white hover:bg-blue-50 text-blue-600">
                 Upload File
               </Button>
             </Link>
-            <Link to="/security">
+            <Link href="/security">
               <Button size="sm" variant="outline" className="border-blue-300 hover:bg-blue-700 text-white">
                 Audits
               </Button>
@@ -119,7 +121,7 @@ export const Dashboard = () => {
 
             <div className="mt-4 flex items-center justify-between">
               <Badge type="safe" />
-              <Link to="/ids" className="text-[10px] font-semibold text-blue-500 hover:underline flex items-center gap-0.5">
+              <Link href="/ids" className="text-[10px] font-semibold text-blue-500 hover:underline flex items-center gap-0.5">
                 Check Threat Log <ArrowUpRight className="w-3 h-3" />
               </Link>
             </div>
@@ -141,7 +143,7 @@ export const Dashboard = () => {
 
             <div className="mt-4 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
               <span>{files.filter(f => f.sharedWith.length > 0).length} Shared Vaults</span>
-              <Link to="/files" className="text-blue-500 font-bold hover:underline">
+              <Link href="/files" className="text-blue-500 font-bold hover:underline">
                 View Explorer
               </Link>
             </div>
@@ -159,7 +161,7 @@ export const Dashboard = () => {
                 <Database className="w-4.5 h-4.5 text-blue-500" />
                 <span>Recently Cryptographed Files</span>
               </h3>
-              <Link to="/files" className="text-xs text-blue-500 font-semibold hover:underline flex items-center gap-0.5">
+              <Link href="/files" className="text-xs text-blue-500 font-semibold hover:underline flex items-center gap-0.5">
                 View all <ChevronRight className="w-3.5 h-3.5" />
               </Link>
             </div>
@@ -237,3 +239,4 @@ export const Dashboard = () => {
     </DashboardLayout>
   );
 };
+
