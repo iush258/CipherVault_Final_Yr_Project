@@ -158,15 +158,15 @@ export const Landing = () => {
         )}
       </AnimatePresence>
 
-      {/* Hero Section */}
-      <section className="relative overflow-hidden py-20 lg:py-32 px-4 sm:px-6 lg:px-8 border-b border-slate-100 dark:border-slate-900">
-        <div className="absolute inset-0 cyber-grid opacity-20 pointer-events-none"></div>
+      {/* Hero Section — fixed: overflow-hidden removed (was clipping content), py-32 reduced for short viewports, leading-none → leading-tight on h1, space-y-8 → responsive spacing */}
+      <section className="relative py-14 sm:py-20 lg:py-24 xl:py-28 px-4 sm:px-6 lg:px-8 border-b border-slate-100 dark:border-slate-900">
+        <div className="absolute inset-0 cyber-grid opacity-20 pointer-events-none overflow-hidden"></div>
         
-        {/* Glow Spheres */}
-        <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-blue-500/10 dark:bg-blue-500/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
-        <div className="absolute top-40 left-1/3 w-[300px] h-[300px] bg-sky-500/10 dark:bg-sky-500/5 rounded-full blur-3xl -z-10 pointer-events-none"></div>
+        {/* Glow spheres — overflow-visible on section so these don't clip content */}
+        <div className="absolute top-20 left-1/2 -translate-x-1/2 w-[600px] h-[350px] bg-blue-500/10 dark:bg-blue-500/5 rounded-full blur-3xl -z-10 pointer-events-none overflow-hidden"></div>
+        <div className="absolute top-40 left-1/3 w-[300px] h-[300px] bg-sky-500/10 dark:bg-sky-500/5 rounded-full blur-3xl -z-10 pointer-events-none overflow-hidden"></div>
 
-        <div className="max-w-5xl mx-auto text-center space-y-8">
+        <div className="max-w-5xl mx-auto text-center space-y-5 sm:space-y-6 lg:space-y-7">
           <motion.div
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
@@ -181,7 +181,7 @@ export const Landing = () => {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.1 }}
-            className="text-4xl sm:text-6xl font-extrabold tracking-tight leading-none bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent"
+            className="text-4xl sm:text-5xl lg:text-6xl font-extrabold tracking-tight leading-tight bg-gradient-to-r from-slate-900 to-slate-600 dark:from-white dark:to-slate-300 bg-clip-text text-transparent"
           >
             Sovereign file security. <br className="hidden sm:inline" /> Zero storage trust required.
           </motion.h1>
@@ -199,7 +199,7 @@ export const Landing = () => {
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.5, delay: 0.3 }}
-            className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-4"
+            className="flex flex-col sm:flex-row items-center justify-center gap-4 pt-2"
           >
             <Link href="/register">
               <Button size="lg" className="px-8 flex items-center gap-2">
@@ -214,8 +214,8 @@ export const Landing = () => {
           </motion.div>
         </div>
 
-        {/* Animated encryption workflow graphics placeholder */}
-        <div className="max-w-4xl mx-auto mt-16 p-4 rounded-2xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
+        {/* Animated encryption workflow graphic */}
+        <div className="max-w-4xl mx-auto mt-10 sm:mt-14 p-4 rounded-2xl bg-white dark:bg-slate-950/80 border border-slate-200 dark:border-slate-800 shadow-xl overflow-hidden">
           <div className="h-44 sm:h-52 flex items-center justify-center relative">
             <div className="absolute inset-0 bg-slate-50/50 dark:bg-slate-950/40 pointer-events-none"></div>
             
