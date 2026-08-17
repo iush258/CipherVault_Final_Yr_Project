@@ -1,8 +1,8 @@
 'use client';
 
 import React, { useState } from 'react';
-import { Sidebar } from '../components/common/Sidebar';
-import { Navbar } from '../components/common/Navbar';
+import { Sidebar } from '@/components/common/Sidebar';
+import { Navbar } from '@/components/common/Navbar';
 
 export const DashboardLayout = ({ children, onSearch }) => {
   const [sidebarOpen, setSidebarOpen] = useState(false);

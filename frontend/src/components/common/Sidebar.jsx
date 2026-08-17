@@ -3,8 +3,8 @@
 import React from 'react';
 import Link from 'next/link';
 import { usePathname, useRouter } from 'next/navigation';
-import { useAuth } from '../../context/AuthContext';
-import { useFiles } from '../../context/FileContext';
+import { useAuth } from '@/context/AuthContext';
+import { useFiles } from '@/context/FileContext';
 import {
   ShieldAlert,
   FolderLock,
