@@ -30,7 +30,7 @@ class File(Base):
         autoincrement=True,
     )
 
-    uuid_: Mapped[uuid_module.UUID] = mapped_column(
+    uuid: Mapped[uuid_module.UUID] = mapped_column(
         UUID(as_uuid=True),
         default=uuid_module.uuid4,
         unique=True,
