@@ -1,6 +1,6 @@
 
 
-import uuid
+import uuid as uuid_module
 from datetime import datetime
 
 from sqlalchemy import (
@@ -30,9 +30,9 @@ class File(Base):
         autoincrement=True,
     )
 
-    uuid: Mapped[uuid.UUID] = mapped_column(
+    uuid_: Mapped[uuid_module.UUID] = mapped_column(
         UUID(as_uuid=True),
-        default=uuid.uuid4,
+        default=uuid_module.uuid4,
         unique=True,
         nullable=False,
     )
