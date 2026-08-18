@@ -4,7 +4,7 @@ import React from 'react';
 import { ShieldCheck, Cpu, HelpCircle } from 'lucide-react';
 import { motion } from 'framer-motion';
 
-export const AuthLayout = ({ children }) => {
+export default function AuthLayout({ children }) {
   return (
     <div className="min-h-screen bg-slate-50 dark:bg-[#070b13] flex flex-col lg:flex-row">
 
@@ -87,4 +87,4 @@ export const AuthLayout = ({ children }) => {
       </div>
     </div>
   );
-};
+}

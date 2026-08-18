@@ -2,14 +2,13 @@
 
 import React, { useState } from 'react';
 import { useFiles } from '@/context/FileContext';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Grid, List, Search, Trash2, Download, Edit3, Info, Database, Lock, X } from 'lucide-react';
 import toast from 'react-hot-toast';
-import { decryptFile, importKeyFromBase64, base64ToBuffer, downloadDecryptedFile } from '@/services/crypto_service';
+import { decryptFile, importKeyFromBase64, base64ToBuffer, downloadDecryptedFile } from '@/services/crypto-service';
 
 export default function FilesPage() {
   const { files, deleteFile, renameFile, isGridView, setIsGridView } = useFiles();
@@ -85,8 +84,7 @@ export default function FilesPage() {
   };
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Storage Vault Explorer</h1>
@@ -254,7 +252,6 @@ export default function FilesPage() {
             </div>
           </div>
         )}
-      </div>
-    </DashboardLayout>
+    </div>
   );
 }

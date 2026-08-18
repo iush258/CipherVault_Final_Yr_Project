@@ -7,7 +7,6 @@ import { z } from 'zod';
 import Link from 'next/link';
 import { useRouter } from 'next/navigation';
 import { useAuth } from '@/context/AuthContext';
-import { AuthLayout } from '@/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
@@ -44,8 +43,7 @@ export default function RegisterPage() {
   };
 
   return (
-    <AuthLayout>
-      <Card glass className="p-6 border-slate-200/50 dark:border-slate-800/60 shadow-xl space-y-5">
+    <Card glass className="p-6 border-slate-200/50 dark:border-slate-800/60 shadow-xl space-y-5">
         <div className="space-y-1">
           <h2 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Register Device</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">Anchor your device with decentralized storage parameters.</p>
@@ -66,6 +64,5 @@ export default function RegisterPage() {
           <Link href="/login" className="text-blue-500 dark:text-sky-400 font-semibold hover:underline">Decrypt Session</Link>
         </p>
       </Card>
-    </AuthLayout>
   );
 }

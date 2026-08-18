@@ -3,7 +3,6 @@
 import React from 'react';
 import { useAuth } from '@/context/AuthContext';
 import { useFiles } from '@/context/FileContext';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -41,8 +40,7 @@ export default function SecurityPage() {
   };
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Cryptographic Security Center</h1>
@@ -163,7 +161,6 @@ export default function SecurityPage() {
             </div>
           </Card>
         </div>
-      </div>
-    </DashboardLayout>
+    </div>
   );
 }

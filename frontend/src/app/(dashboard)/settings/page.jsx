@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
@@ -17,8 +16,7 @@ export default function SettingsPage() {
   const handleRevokeAllSessions = () => toast.success('All other active browser sessions revoked.');
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Vault Settings</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">Configure system themes, notification triggers, and client-side encryption parameters.</p>
@@ -110,7 +108,6 @@ export default function SettingsPage() {
             </Card>
           </div>
         </div>
-      </div>
-    </DashboardLayout>
+    </div>
   );
 }

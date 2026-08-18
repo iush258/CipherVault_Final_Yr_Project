@@ -4,7 +4,6 @@ import React from 'react';
 import Link from 'next/link';
 import { useAuth } from '@/context/AuthContext';
 import { useFiles } from '@/context/FileContext';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -49,8 +48,7 @@ export default function DashboardPage() {
   };
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
 
         <div className="flex flex-col md:flex-row items-start md:items-center justify-between gap-4 p-6 rounded-xl bg-gradient-to-r from-blue-600 to-indigo-600 text-white shadow-lg">
           <div className="space-y-1">
@@ -191,7 +189,6 @@ export default function DashboardPage() {
           </Card>
         </div>
 
-      </div>
-    </DashboardLayout>
+    </div>
   );
 }

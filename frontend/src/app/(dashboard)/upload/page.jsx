@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { useFiles } from '@/context/FileContext';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { UploadCloud, AlertCircle, CheckCircle2, Lock } from 'lucide-react';
@@ -13,7 +12,7 @@ import {
   exportKeyToBase64,
   bufferToBase64,
   computeDigest,
-} from '@/services/crypto_service';
+} from '@/services/crypto-service';
 
 export default function UploadPage() {
   const { addFile } = useFiles();
@@ -107,8 +106,7 @@ export default function UploadPage() {
   };
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Zero-Knowledge Upload</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">
@@ -223,7 +221,6 @@ export default function UploadPage() {
             )}
           </Card>
         </div>
-      </div>
-    </DashboardLayout>
+    </div>
   );
 }

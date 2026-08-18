@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import Link from 'next/link';
-import { AuthLayout } from '@/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
@@ -28,8 +27,7 @@ export default function ForgotPasswordPage() {
   };
 
   return (
-    <AuthLayout>
-      <Card glass className="p-6 border-slate-200/50 dark:border-slate-800/60 shadow-xl space-y-6">
+    <Card glass className="p-6 border-slate-200/50 dark:border-slate-800/60 shadow-xl space-y-6">
         <div className="space-y-1">
           <Link href="/login" className="inline-flex items-center gap-1.5 text-xs text-slate-500 hover:text-slate-900 dark:hover:text-slate-200 transition-colors">
             <ArrowLeft className="w-3.5 h-3.5" /> Back to Login
@@ -44,6 +42,5 @@ export default function ForgotPasswordPage() {
           </Button>
         </form>
       </Card>
-    </AuthLayout>
   );
 }

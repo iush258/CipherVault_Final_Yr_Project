@@ -4,9 +4,8 @@ import React, { useState } from 'react';
 import { Sidebar } from '@/components/common/Sidebar';
 import { Navbar } from '@/components/common/Navbar';
 
-export const DashboardLayout = ({ children, onSearch }) => {
+export default function DashboardLayout({ children }) {
   const [sidebarOpen, setSidebarOpen] = useState(false);
-
   const toggleSidebar = () => setSidebarOpen(!sidebarOpen);
 
   return (
@@ -21,11 +20,11 @@ export const DashboardLayout = ({ children, onSearch }) => {
       )}
 
       <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
-        <Navbar toggleSidebar={toggleSidebar} onSearch={onSearch} />
+        <Navbar toggleSidebar={toggleSidebar} />
         <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-7xl w-full mx-auto page-enter">
           {children}
         </main>
       </div>
     </div>
   );
-};
+}

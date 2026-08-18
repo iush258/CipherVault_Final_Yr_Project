@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { Card } from '@/components/ui/Card';
 import { Button } from '@/components/ui/Button';
 import { mockServices } from '@/services/api';
@@ -30,8 +29,7 @@ export default function IDSPage() {
   useEffect(() => { fetchLogs(); }, []);
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-4">
           <div className="space-y-1">
             <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100 flex items-center gap-2">
@@ -127,7 +125,6 @@ export default function IDSPage() {
             </table>
           </div>
         </Card>
-      </div>
-    </DashboardLayout>
+    </div>
   );
 }

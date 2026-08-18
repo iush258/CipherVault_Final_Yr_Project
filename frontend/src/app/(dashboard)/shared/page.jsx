@@ -2,7 +2,6 @@
 
 import React, { useState } from 'react';
 import { useFiles } from '@/context/FileContext';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -35,8 +34,7 @@ export default function SharedPage() {
   };
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Cryptographic Key Shares</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">Control sharing rings via asymmetric Proxy Re-Encryption (PRE) parameters.</p>
@@ -119,7 +117,6 @@ export default function SharedPage() {
             </div>
           )
         )}
-      </div>
-    </DashboardLayout>
+    </div>
   );
 }

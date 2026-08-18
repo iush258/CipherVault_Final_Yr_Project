@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
 import { useRouter } from 'next/navigation';
-import { AuthLayout } from '@/layouts/AuthLayout';
 import { Button } from '@/components/ui/Button';
 import { Input } from '@/components/ui/Input';
 import { Card } from '@/components/ui/Card';
@@ -34,8 +33,7 @@ export default function ResetPasswordPage() {
   };
 
   return (
-    <AuthLayout>
-      <Card glass className="p-6 border-slate-200/50 dark:border-slate-800/60 shadow-xl space-y-6">
+    <Card glass className="p-6 border-slate-200/50 dark:border-slate-800/60 shadow-xl space-y-6">
         <div className="space-y-1">
           <h2 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Rotate Master Passphrase</h2>
           <p className="text-xs text-slate-500 dark:text-slate-400">Rotate your local encryption key. This will update your local database anchors.</p>
@@ -48,6 +46,5 @@ export default function ResetPasswordPage() {
           </Button>
         </form>
       </Card>
-    </AuthLayout>
   );
 }

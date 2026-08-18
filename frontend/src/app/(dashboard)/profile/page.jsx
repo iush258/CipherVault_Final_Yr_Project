@@ -2,7 +2,6 @@
 
 import React from 'react';
 import { useAuth } from '@/context/AuthContext';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -18,8 +17,7 @@ export default function ProfilePage() {
   };
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100">Identity Profile</h1>
           <p className="text-xs text-slate-500 dark:text-slate-400">Audit your local device binding configuration and session credentials.</p>
@@ -97,7 +95,6 @@ export default function ProfilePage() {
             </Card>
           </div>
         </div>
-      </div>
-    </DashboardLayout>
+    </div>
   );
 }

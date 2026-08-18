@@ -1,7 +1,6 @@
 'use client';
 
 import React, { useState } from 'react';
-import { DashboardLayout } from '@/layouts/DashboardLayout';
 import { Card } from '@/components/ui/Card';
 import { Badge } from '@/components/ui/Badge';
 import { Button } from '@/components/ui/Button';
@@ -27,8 +26,7 @@ export default function AdminPage() {
   };
 
   return (
-    <DashboardLayout>
-      <div className="space-y-6">
+    <div className="space-y-6">
         <div className="space-y-1">
           <h1 className="text-xl font-bold tracking-tight text-slate-800 dark:text-slate-100 flex items-center gap-2">
             <Terminal className="w-5 h-5 text-blue-500" />
@@ -98,7 +96,6 @@ export default function AdminPage() {
             </table>
           </div>
         </Card>
-      </div>
-    </DashboardLayout>
+    </div>
   );
 }
