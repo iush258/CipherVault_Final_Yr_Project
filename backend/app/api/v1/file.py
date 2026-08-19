@@ -1,10 +1,11 @@
-from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
+from fastapi import APIRouter, UploadFile, File, Depends, Form, HTTPException
 from sqlalchemy.orm import Session
 import io
 from fastapi.responses import StreamingResponse
 from typing import List
 
 from app.database.session import get_db
+from app.models.folder import Folder
 from app.services.file_service import FileService
 from app.schemas.file_schema import UploadResponse
 
@@ -34,16 +35,22 @@ def get_files(db: Session = Depends(get_db)):
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
     file: UploadFile = File(...), # This 'File' is now correctly the FastAPI one
+    folder_id: int = None,
     db: Session = Depends(get_db),
 ):
     file_data = await file.read()
+
+    effective_folder_id = folder_id
+    if effective_folder_id is None:
+        default_folder = get_or_create_default_folder(db)
+        effective_folder_id = default_folder.id
 
     uploaded = FileService.upload_file(
         db=db,
         file_data=file_data,
         filename=file.filename,
         content_type=file.content_type,
-        folder_id=1,
+        folder_id=effective_folder_id,
     )
 
     if isinstance(uploaded, dict) and not uploaded.get("success", True):
