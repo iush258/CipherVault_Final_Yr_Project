@@ -11,3 +11,18 @@ class FileRepository:
         db.commit()
         db.refresh(file)
         return file
+     # NEW: Find a file so we can update it
+    @staticmethod
+    def get_by_id(db: Session, file_id: int):
+        return db.query(File).filter(File.id == file_id, File.is_deleted == False).first()
+
+    # NEW: Commit changes to an existing file
+    @staticmethod
+    def update(db: Session):
+        db.commit()
+
+    @staticmethod
+    def soft_delete(db: Session, file: File):
+        file.is_deleted = True
+        db.commit()
+        return True

@@ -142,8 +142,8 @@ export const Dashboard = () => {
             </div>
 
             <div className="mt-4 flex items-center justify-between text-[11px] text-slate-500 dark:text-slate-400">
-              <span>{files.filter(f => f.sharedWith.length > 0).length} Shared Vaults</span>
-              <Link href="/files" className="text-blue-500 font-bold hover:underline">
+              // ✅ New Version (Safe)
+              <span>{files.filter(f => f.sharedWith?.length > 0).length} Shared Vaults</span>              <Link href="/files" className="text-blue-500 font-bold hover:underline">
                 View Explorer
               </Link>
             </div>

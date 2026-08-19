@@ -184,6 +184,7 @@ export const FileProvider = ({ children }) => {
     <FileContext.Provider
       value={{
         files,
+        setFiles,
         activities,
         isGridView,
         setIsGridView,

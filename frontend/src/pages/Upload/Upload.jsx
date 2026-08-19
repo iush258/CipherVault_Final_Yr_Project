@@ -56,54 +56,81 @@ export const Upload = () => {
 
     for (const file of selectedFiles) {
       try {
-        // Step 0 — read
+        // Step 0 — Read
         setCurrentStep(0);
         await new Promise(r => setTimeout(r, 400));
 
-        // Step 1 — generate key
+        // Step 1 — Generate key
         setCurrentStep(1);
         const key = await generateAESKey();
         await new Promise(r => setTimeout(r, 300));
 
-        // Step 2 — encrypt
+        // Step 2 — Encrypt
         setCurrentStep(2);
         const { iv, ciphertext, originalName, originalType, originalSize } = await encryptFile(file, key);
         await new Promise(r => setTimeout(r, 400));
 
-        // Step 3 — digest
+        // Step 3 — Compute Digest (Hash)
         setCurrentStep(3);
         const digest = await computeDigest(ciphertext);
         await new Promise(r => setTimeout(r, 300));
 
-        // Step 4 — store
+        // --- NEW STEP: PREPARE DATA FOR BACKEND ---
         setCurrentStep(4);
+        
+        // 1. Convert Ciphertext ArrayBuffer to a Blob
+        const encryptedBlob = new Blob([ciphertext], { type: 'application/octet-stream' });
+        
+        // 2. Create FormData (This is what FastAPI expects)
+        const formData = new FormData();
+        // We send the encrypted blob but keep the original filename for the DB record
+        formData.append('file', encryptedBlob, originalName);
+
+        // 3. Send to FastAPI Backend
+        const response = await fetch(`http://localhost:8000/files/upload`, {
+          method: 'POST',
+          body: formData,
+          // Note: Browser automatically sets multipart/form-data header
+        });
+
+        if (!response.ok) throw new Error("Backend vault rejection");
+
+        const backendData = await response.json();
+
+        // 4. Store the Encryption Key LOCALLY (Crucial for Zero-Knowledge)
+        // The server has the file, but ONLY the user has this key in sessionStorage
         const exportedKey = await exportKeyToBase64(key);
-        const ciphertextB64 = bufferToBase64(ciphertext);
         const ivB64 = bufferToBase64(iv.buffer);
+        
+        const vaultEntry = { 
+            ivB64, 
+            keyB64: exportedKey, 
+            fileId: backendData.id, // ID from Postgres
+            digest 
+        };
+        sessionStorage.setItem(`key_${backendData.id}`, JSON.stringify(vaultEntry));
 
-        // Store encrypted blob + key in sessionStorage (never leaves the browser)
-        const vaultEntry = { ciphertextB64, ivB64, keyB64: exportedKey, originalName, originalType };
-        sessionStorage.setItem(`vault_${digest}`, JSON.stringify(vaultEntry));
 
-        results.push({ name: originalName, digest, size: originalSize, type: originalType });
+        results.push({ name: originalName, digest, size: originalSize });
 
+        // Update Global Context
         addFile({
-          id: `file-${Date.now()}-${Math.floor(Math.random() * 1000)}`,
+          id: backendData.id,
           name: originalName,
           size: originalSize,
           type: originalType.split('/')[1] || 'bin',
           uploadDate: new Date().toISOString().split('T')[0],
           algorithm: 'AES-256-GCM',
           hash: digest,
-          cloudProvider: 'Local Encrypted Vault (Session)',
-          owner: 'ME',
-          sharedWith: [],
+          cloudProvider: 'AWS-S3 (Encrypted)',
+          sharedWith: [], // <--- ADD THIS LINE
           status: 'Encrypted',
         });
 
         await new Promise(r => setTimeout(r, 300));
       } catch (err) {
-        toast.error(`Failed to encrypt ${file.name}: ${err.message}`);
+        console.error(err);
+        toast.error(`Vault Error on ${file.name}: ${err.message}`);
       }
     }
 
@@ -111,9 +138,8 @@ export const Upload = () => {
     setUploading(false);
     setSelectedFiles([]);
     setCurrentStep(-1);
-    toast.success(`${results.length} file(s) encrypted and stored in vault!`);
+    toast.success(`${results.length} resources moved to secure vault!`);
   };
-
   return (
     <DashboardLayout>
       <div className="space-y-6">

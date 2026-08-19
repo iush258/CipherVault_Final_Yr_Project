@@ -1,19 +1,41 @@
 from fastapi import APIRouter, UploadFile, File, Depends, HTTPException
 from sqlalchemy.orm import Session
+import io
+from fastapi.responses import StreamingResponse
+from typing import List
 
 from app.database.session import get_db
 from app.services.file_service import FileService
 from app.schemas.file_schema import UploadResponse
 
+# RENAME the database model to avoid conflict with FastAPI's 'File'
+from app.models.file import File as FileModel 
+
 router = APIRouter(prefix="/files", tags=["Files"])
 
-
+# 1. GET ALL FILES
+@router.get("/", response_model=List[UploadResponse])
+def get_files(db: Session = Depends(get_db)):
+    # 1. Fetch the files from the database
+    db_files = db.query(FileModel).filter(FileModel.is_deleted == False).all()
+    
+    # 2. Manually map the database objects to the Schema
+    # This maps 'original_filename' to 'filename' 
+    # and 'bucket_name' to 'bucket'
+    return [
+        UploadResponse(
+            id=f.id,
+            filename=f.original_filename, 
+            object_key=f.object_key,
+            bucket=f.bucket_name
+        ) for f in db_files
+    ]
+# 2. UPLOAD FILE
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
-    file: UploadFile = File(...),
+    file: UploadFile = File(...), # This 'File' is now correctly the FastAPI one
     db: Session = Depends(get_db),
 ):
-
     file_data = await file.read()
 
     uploaded = FileService.upload_file(
@@ -24,7 +46,7 @@ async def upload_file(
         folder_id=1,
     )
 
-    if isinstance(uploaded, dict) and not uploaded["success"]:
+    if isinstance(uploaded, dict) and not uploaded.get("success", True):
         raise HTTPException(status_code=500, detail=uploaded["error"])
 
     return UploadResponse(
@@ -33,3 +55,41 @@ async def upload_file(
         object_key=uploaded.object_key,
         bucket=uploaded.bucket_name,
     )
+
+# 3. UPDATE FILE
+@router.put("/{file_id}", response_model=UploadResponse)
+async def update_file(
+    file_id: int,
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    file_data = await file.read()
+
+    updated = FileService.update_file(
+        db=db,
+        file_id=file_id,
+        file_data=file_data,
+        filename=file.filename,
+        content_type=file.content_type,
+    )
+
+    if isinstance(updated, dict) and not updated.get("success", True):
+        status_code = 404 if "not found" in updated["error"] else 500
+        raise HTTPException(status_code=status_code, detail=updated["error"])
+
+    return UploadResponse(
+        id=updated.id,
+        filename=updated.original_filename,
+        object_key=updated.object_key,
+        bucket=updated.bucket_name,
+    )
+
+# 4. DELETE FILE
+@router.delete("/{file_id}")
+async def delete_file(file_id: int, db: Session = Depends(get_db)):
+    result = FileService.delete_file(db, file_id)
+    
+    if isinstance(result, dict) and not result.get("success", True):
+        raise HTTPException(status_code=404, detail=result["error"])
+        
+    return {"message": "File successfully purged from vault"}

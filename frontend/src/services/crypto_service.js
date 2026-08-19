@@ -105,9 +105,15 @@ export async function importKeyFromBase64(base64) {
  * @param {ArrayBuffer} buffer
  * @returns {string}
  */
-export function bufferToBase64(buffer) {
-  return btoa(String.fromCharCode(...new Uint8Array(buffer)));
-}
+// ✅ FIXED WAY (Memory Efficient)
+export const bufferToBase64 = (buffer) => {
+  const bytes = new Uint8Array(buffer);
+  let binary = '';
+  for (let i = 0; i < bytes.byteLength; i++) {
+    binary += String.fromCharCode(bytes[i]);
+  }
+  return window.btoa(binary);
+};
 
 /**
  * Convert Base64 string → ArrayBuffer.

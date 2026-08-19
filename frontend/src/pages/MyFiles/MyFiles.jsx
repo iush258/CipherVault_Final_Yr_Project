@@ -1,6 +1,6 @@
-'use client';
+"use client";
 
-import React, { useState } from 'react';
+import React, { useState, useEffect } from 'react'; // Added useEffect
 import { useFiles } from '../../context/FileContext';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { Card } from '../../components/ui/Card';
@@ -12,17 +12,12 @@ import {
   List, 
   Search, 
   Trash2, 
-  Share2, 
   Download, 
   Edit3, 
   Info,
-  ChevronDown,
-  Database,
-  Lock,
-  ArrowUpDown,
-  Filter,
   X,
-  FileCheck
+  Lock,
+  Database
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 import {
@@ -33,22 +28,63 @@ import {
 } from '../../services/crypto_service';
 
 export const MyFiles = () => {
-  const { files, deleteFile, renameFile, isGridView, setIsGridView } = useFiles();
+  // 1. Get setFiles from context to update the global list
+  const { files, setFiles, deleteFile, renameFile, isGridView, setIsGridView } = useFiles();
   const [searchTerm, setSearchTerm] = useState('');
   const [filterType, setFilterType] = useState('all');
   const [sortField, setSortField] = useState('uploadDate');
   const [sortOrder, setSortOrder] = useState('desc');
   
-  // Selected file for Rename Modal / Metadata Drawer
   const [activeFile, setActiveFile] = useState(null);
   const [showRenameModal, setShowRenameModal] = useState(false);
   const [newName, setNewName] = useState('');
   const [showDetailDrawer, setShowDetailDrawer] = useState(false);
 
-  // File categories
   const types = ['all', 'pdf', 'presentation', 'database', 'key'];
 
-  // Calculate size formatted
+  // ─── NEW: FETCH FILES FROM BACKEND ───────────────────────────────────────
+ const fetchRealFiles = async () => {
+  try {
+    const res = await fetch(`http://localhost:8000/files/`);
+    
+    // Check if the request actually worked
+    if (!res.ok) {
+      console.error("Backend returned an error:", res.status);
+      setFiles([]); // Set to empty array so the UI doesn't crash
+      return;
+    }
+
+    const data = await res.json();
+    
+    // SAFETY CHECK: Ensure data is an array before mapping
+    if (Array.isArray(data)) {
+      const mappedFiles = data.map(f => ({
+        id: f.id,
+        name: f.filename,
+        size: f.size,
+        type: f.filename.split('.').pop() || 'bin',
+        uploadDate: new Date(f.created_at || Date.now()).toISOString().split('T')[0],
+        algorithm: 'AES-256-GCM',
+        hash: f.checksum,
+        cloudProvider: 'AWS-S3 (MinIO)',
+        status: 'Encrypted',
+        sharedWith: [] 
+      }));
+      setFiles(mappedFiles);
+    } else {
+      console.error("Received non-array data from backend:", data);
+      setFiles([]); 
+    }
+  } catch (err) {
+    console.error("Error loading files:", err);
+    toast.error("Failed to sync with secure vault.");
+  }
+};
+  useEffect(() => {
+    fetchRealFiles();
+  }, []);
+  // ─────────────────────────────────────────────────────────────────────────
+
   const formatSize = (bytes) => {
     if (bytes === 0) return '0 B';
     const k = 1024;
@@ -67,7 +103,6 @@ export const MyFiles = () => {
     }
   };
 
-  // Filter and Sort files
   const filteredFiles = files
     .filter(f => f.name.toLowerCase().includes(searchTerm.toLowerCase()))
     .filter(f => filterType === 'all' ? true : f.type === filterType)
@@ -80,30 +115,61 @@ export const MyFiles = () => {
     });
 
   const handleDownload = async (file) => {
-    const vaultRaw = sessionStorage.getItem(`vault_${file.hash}`);
+    // Look for the key in sessionStorage (keys are stored as key_{id})
+    const vaultRaw = sessionStorage.getItem(`key_${file.id}`);
+    
     if (!vaultRaw) {
-      // File was a pre-existing mock — simulate decrypt
-      toast.loading('Decrypting...', { id: 'down' });
-      setTimeout(() => toast.success(`Downloaded: ${file.name}`, { id: 'down' }), 900);
+      toast.error("Decryption key not found in this session.");
       return;
     }
+
     try {
-      toast.loading('Decrypting with AES-256-GCM...', { id: 'down' });
-      const { ciphertextB64, ivB64, keyB64, originalName, originalType } = JSON.parse(vaultRaw);
+      toast.loading('Initializing Decryption...', { id: 'down' });
+      
+      // 1. Fetch encrypted bytes from MinIO (via Backend)
+      // Note: You might need to create a GET /files/{id}/download endpoint on backend
+      const response = await fetch(`http://localhost:8000/files/${file.id}/download`);
+      const encryptedBuffer = await response.arrayBuffer();
+
+      const { ivB64, keyB64 } = JSON.parse(vaultRaw);
       const key = await importKeyFromBase64(keyB64);
-      const ciphertext = base64ToBuffer(ciphertextB64);
       const iv = new Uint8Array(base64ToBuffer(ivB64));
-      const plaintext = await decryptFile(ciphertext, iv, key);
-      downloadDecryptedFile(plaintext, originalName, originalType);
-      toast.success(`Decrypted & downloaded: ${originalName}`, { id: 'down' });
+      
+      // 2. Decrypt locally
+      const plaintext = await decryptFile(encryptedBuffer, iv, key);
+      
+      downloadDecryptedFile(plaintext, file.name);
+      toast.success(`Integrity Verified. Downloaded: ${file.name}`, { id: 'down' });
     } catch (err) {
       toast.error(`Decryption failed: ${err.message}`, { id: 'down' });
     }
   };
 
-  const handleDelete = (id) => {
-    deleteFile(id);
-    toast.success('File deleted from cloud storage and local reference removed.');
+  // NEW: Updated Delete to talk to Backend
+ const handleDelete = async (id) => {
+    // 1. Ask for confirmation (Safety first!)
+    if (!confirm("Are you sure you want to purge this resource from the vault?")) return;
+
+    try {
+      // 2. Call the Backend DELETE endpoint
+      const res = await fetch(`http://localhost:8000/files/${id}`, {
+        method: 'DELETE',
+      });
+
+      if (res.ok) {
+        // 3. Update the UI immediately without refreshing the page
+        // We filter out the deleted file from the local 'files' state
+        setFiles(files.filter(f => f.id !== id));
+        
+        toast.success('Resource successfully purged.');
+      } else {
+        const errorData = await res.json();
+        toast.error(`Delete failed: ${errorData.detail}`);
+      }
+    } catch (err) {
+      console.error("Delete error:", err);
+      toast.error("Network error: Could not reach the vault.");
+    }
   };
 
   const triggerRename = (file) => {
@@ -124,6 +190,7 @@ export const MyFiles = () => {
     setActiveFile(file);
     setShowDetailDrawer(true);
   };
+
 
   return (
     <DashboardLayout>

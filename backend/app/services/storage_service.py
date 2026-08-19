@@ -40,4 +40,13 @@ class StorageService:
                 "success": False,
                 "error": str(e),
             }
+
+    # Inside StorageService class
+    @staticmethod
+    def delete_file(object_key: str):
+        try:
+            client.remove_object(settings.MINIO_BUCKET, object_key)
+            return {"success": True}
+        except Exception as e:
+            return {"success": False, "error": str(e)}    
         
