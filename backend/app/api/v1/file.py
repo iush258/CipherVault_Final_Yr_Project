@@ -14,15 +14,26 @@ from app.models.file import File as FileModel
 
 router = APIRouter(prefix="/files", tags=["Files"])
 
+def get_or_create_default_folder(db: Session) -> Folder:
+    folder = db.query(Folder).filter(Folder.name == "root").first()
+    if folder is not None:
+        return folder
+
+    new_folder = Folder(name="root")
+    db.add(new_folder)
+    db.commit()
+    db.refresh(new_folder)
+    
+    return new_folder
+
 # 1. GET ALL FILES
 @router.get("/", response_model=List[UploadResponse])
 def get_files(db: Session = Depends(get_db)):
+
     # 1. Fetch the files from the database
     db_files = db.query(FileModel).filter(FileModel.is_deleted == False).all()
     
-    # 2. Manually map the database objects to the Schema
-    # This maps 'original_filename' to 'filename' 
-    # and 'bucket_name' to 'bucket'
+
     return [
         UploadResponse(
             id=f.id,
@@ -31,6 +42,7 @@ def get_files(db: Session = Depends(get_db)):
             bucket=f.bucket_name
         ) for f in db_files
     ]
+
 # 2. UPLOAD FILE
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
