@@ -12,11 +12,13 @@ class StorageService:
         file_data: bytes,
         filename: str,
         content_type: str,
+        object_key: str | None = None,
     ):
 
-        # Generate unique object name
-        extension = filename.split(".")[-1]
-        object_key = f"{uuid4()}.{extension}"
+        # Generate unique object name before checking
+        if object_key is None:
+            extension = filename.split(".")[-1]
+            object_key = f"{uuid4()}.{extension}"
 
         try:
 
@@ -49,4 +51,31 @@ class StorageService:
             return {"success": True}
         except Exception as e:
             return {"success": False, "error": str(e)}    
-        
+
+    @staticmethod
+    def download_file(object_key: str):
+        response = None
+
+        try:
+            response = client.get_object(
+                settings.MINIO_BUCKET,
+                object_key,
+            )
+
+            data = response.read()
+
+            return {
+                "success": True,
+                "data": data,
+            }
+
+        except Exception as e:
+            return {
+                "success": False,
+                "error": str(e),
+            }
+
+        finally:
+            if response is not None:
+                response.close()
+                response.release_conn()

@@ -6,6 +6,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
+# from app.models.file import File
 
 
 class Folder(Base):
@@ -58,7 +59,7 @@ class Folder(Base):
     # =========================
     # Relationship with Files
     # =========================
-    files: Mapped[list["Files"]] = relationship(
+    files: Mapped[list["File"]] = relationship(
         "File",
         back_populates="folder",
         cascade="all, delete-orphan",

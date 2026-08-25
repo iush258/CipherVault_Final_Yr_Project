@@ -1,5 +1,6 @@
 from fastapi import FastAPI
 from app.api.v1.file import router as file_router
+from app.api.v1.folder import router as folder_router
 from fastapi.middleware.cors import CORSMiddleware
 import os 
 from dotenv import load_dotenv
@@ -20,6 +21,7 @@ app.add_middleware(
     allow_headers=["*"],
 )
 app.include_router(file_router)
+app.include_router(folder_router)
 
 @app.get('/')
 def home():

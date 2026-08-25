@@ -6,6 +6,17 @@ from app.models.file import File
 class FileRepository:
 
     @staticmethod
+    def get_by_folder(db: Session, folder_id: int):
+        return (
+            db.query(File)
+            .filter(
+                File.folder_id == folder_id,
+                File.is_deleted == False,
+            )
+            .all()
+        )
+
+    @staticmethod
     def create(db: Session, file: File):
         db.add(file)
         db.commit()

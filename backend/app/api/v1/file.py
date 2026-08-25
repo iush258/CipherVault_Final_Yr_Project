@@ -1,11 +1,11 @@
 from fastapi import APIRouter, UploadFile, File, Depends, Form, HTTPException
 from sqlalchemy.orm import Session
 import io
-from fastapi.responses import StreamingResponse
+from fastapi.responses import Response
 from typing import List
 
 from app.database.session import get_db
-from app.models.folder import Folder
+from app.models import Folder
 from app.services.file_service import FileService
 from app.schemas.file_schema import UploadResponse
 
@@ -16,10 +16,12 @@ router = APIRouter(prefix="/files", tags=["Files"])
 
 def get_or_create_default_folder(db: Session) -> Folder:
     folder = db.query(Folder).filter(Folder.name == "root").first()
+
     if folder is not None:
         return folder
 
     new_folder = Folder(name="root")
+
     db.add(new_folder)
     db.commit()
     db.refresh(new_folder)
@@ -33,7 +35,6 @@ def get_files(db: Session = Depends(get_db)):
     # 1. Fetch the files from the database
     db_files = db.query(FileModel).filter(FileModel.is_deleted == False).all()
     
-
     return [
         UploadResponse(
             id=f.id,
@@ -53,6 +54,7 @@ async def upload_file(
     file_data = await file.read()
 
     effective_folder_id = folder_id
+    
     if effective_folder_id is None:
         default_folder = get_or_create_default_folder(db)
         effective_folder_id = default_folder.id
@@ -103,6 +105,33 @@ async def update_file(
         bucket=updated.bucket_name,
     )
 
+
+@router.get("/{file_id}/download")
+def download_file(
+    file_id: int,
+    db: Session = Depends(get_db),
+):
+    result = FileService.download_file(
+        db=db,
+        file_id=file_id,
+    )
+
+    if not result["success"]:
+        raise HTTPException(
+            status_code=404,
+            detail=result["error"],
+        )
+
+    return Response(
+        content=result["data"],
+        media_type=result["content_type"],
+        headers={
+            "Content-Disposition": (
+                f'attachment; filename="{result["filename"]}"'
+            )
+        },
+    )
+
 # 4. DELETE FILE
 @router.delete("/{file_id}")
 async def delete_file(file_id: int, db: Session = Depends(get_db)):
@@ -112,3 +141,16 @@ async def delete_file(file_id: int, db: Session = Depends(get_db)):
         raise HTTPException(status_code=404, detail=result["error"])
         
     return {"message": "File successfully purged from vault"}
+
+
+# get files inside folders
+@router.get("/folder/{folder_id}")
+def get_files_by_folder(
+    folder_id: int,
+    db: Session = Depends(get_db),
+):
+    return FileService.get_files_by_folder(
+        db=db,
+        folder_id=folder_id,
+    )
+

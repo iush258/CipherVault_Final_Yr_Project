@@ -4,6 +4,7 @@ from app.models.file import File
 from app.repositories.file_repository import FileRepository
 from app.services.storage_service import StorageService
 from app.services.hash_service import HashService
+from app.repositories.folder_repository import FolderRepository
 
 class FileService:
 
@@ -33,6 +34,12 @@ class FileService:
         content_type: str,
         folder_id: int,
     ):
+
+        if not FolderRepository.get_by_id(db, folder_id):
+            return {
+                "success": False,
+                "error": "Folder not found",
+            }
 
         # Upload to MinIO
         result = StorageService.upload_file(
@@ -79,11 +86,12 @@ class FileService:
         # 2. Upload new data to MinIO 
         # We pass the existing object_key to OVERWRITE the old file
         result = StorageService.upload_file(
-            file_data=file_data,
-            filename=db_file.object_key, 
-            content_type=content_type,
+        file_data=file_data,
+        filename=filename,
+        content_type=content_type,
+        object_key=db_file.object_key,
         )
-
+        
         if not result["success"]:
             return result
 
@@ -103,5 +111,41 @@ class FileService:
         db.refresh(db_file)
 
         return db_file
-
     
+    @staticmethod
+    def get_files_by_folder(
+        db: Session,
+        folder_id: int,
+    ):
+        return FileRepository.get_by_folder(
+            db,
+            folder_id,
+        )
+
+    @staticmethod
+    def download_file(
+        db: Session,
+        file_id: int,
+    ):
+        db_file = FileRepository.get_by_id(db, file_id)
+
+        if not db_file:
+            return {
+                "success": False,
+                "error": "File not found",
+            }
+
+        result = StorageService.download_file(
+            db_file.object_key
+        )
+
+        if not result["success"]:
+            return result
+
+        return {
+            "success": True,
+            "data": result["data"],
+            "filename": db_file.original_filename,
+            "content_type": db_file.mime_type,
+        }
+            
