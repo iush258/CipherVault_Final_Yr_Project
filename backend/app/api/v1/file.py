@@ -11,6 +11,7 @@ from app.schemas.file_schema import UploadResponse
 
 # RENAME the database model to avoid conflict with FastAPI's 'File'
 from app.models.file import File as FileModel 
+import base64
 
 router = APIRouter(prefix="/files", tags=["Files"])
 
@@ -48,10 +49,19 @@ def get_files(db: Session = Depends(get_db)):
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
     file: UploadFile = File(...), # This 'File' is now correctly the FastAPI one
-    folder_id: int = None,
+    folder_id: int | None = Form(None),
+    encryption_iv:str = Form(...),
     db: Session = Depends(get_db),
 ):
     file_data = await file.read()
+
+    iv_bytes=base64.b64decode(encryption_iv)
+
+    if len(iv_bytes) != 12:
+        raise HTTPException(
+            status_code=400,
+            detail="Invalid encryption IV",
+        )
 
     effective_folder_id = folder_id
     
@@ -65,6 +75,7 @@ async def upload_file(
         filename=file.filename,
         content_type=file.content_type,
         folder_id=effective_folder_id,
+        encryption_iv=iv_bytes,
     )
 
     if isinstance(uploaded, dict) and not uploaded.get("success", True):

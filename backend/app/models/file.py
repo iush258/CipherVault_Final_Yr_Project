@@ -16,6 +16,7 @@ from sqlalchemy.dialects.postgresql import UUID
 from sqlalchemy.orm import Mapped, mapped_column, relationship
 
 from app.database.base import Base
+from sqlalchemy import LargeBinary
 # from app.models.folder import Folder
 
 
@@ -70,6 +71,11 @@ class File(Base):
     checksum: Mapped[str] = mapped_column(
         String(64),
         nullable=False,
+    )
+
+    encryption_iv: Mapped[bytes] = mapped_column(
+    LargeBinary,
+    nullable=False,
     )
 
     is_deleted: Mapped[bool] = mapped_column(

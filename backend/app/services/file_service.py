@@ -33,6 +33,7 @@ class FileService:
         filename: str,
         content_type: str,
         folder_id: int,
+        encryption_iv:bytes,
     ):
 
         if not FolderRepository.get_by_id(db, folder_id):
@@ -61,6 +62,7 @@ class FileService:
             mime_type=content_type,
             size=len(file_data),
             checksum=checksum,
+            encryption_iv=encryption_iv,
             folder_id=folder_id,
         )
 

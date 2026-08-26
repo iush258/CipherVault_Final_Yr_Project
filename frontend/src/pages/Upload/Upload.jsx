@@ -86,8 +86,15 @@ export const Upload = () => {
         // We send the encrypted blob but keep the original filename for the DB record
         formData.append('file', encryptedBlob, originalName);
 
+         // 4. Store the Encryption Key LOCALLY (Crucial for Zero-Knowledge)
+        // The server has the file, but ONLY the user has this key in sessionStorage
+        const exportedKey = await exportKeyToBase64(key);
+        const ivB64 = bufferToBase64(iv.buffer);
+
+        formData.append('encryption_iv',ivB64)
+
         // 3. Send to FastAPI Backend
-        const response = await fetch(`http://localhost:8000/files/upload`, {
+        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/files/upload`, {
           method: 'POST',
           body: formData,
           // Note: Browser automatically sets multipart/form-data header
@@ -97,10 +104,7 @@ export const Upload = () => {
 
         const backendData = await response.json();
 
-        // 4. Store the Encryption Key LOCALLY (Crucial for Zero-Knowledge)
-        // The server has the file, but ONLY the user has this key in sessionStorage
-        const exportedKey = await exportKeyToBase64(key);
-        const ivB64 = bufferToBase64(iv.buffer);
+       
         
         const vaultEntry = { 
             ivB64, 
