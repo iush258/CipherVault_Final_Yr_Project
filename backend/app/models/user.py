@@ -1,0 +1,28 @@
+import uuid
+from sqlalchemy import Column , String , Text , DateTime
+from sqlalchemy.sql import func
+from app.database.base import Base
+
+class User(Base):
+    __tablename__="users"
+
+    id = Column(String , primary_key=True , index=True)
+    name = Column(String ,nullable=False)
+    email = Column(String , unique=True , nullable=False,index=True)
+
+
+    hashed_auth_hash = Column(String , nullable=False)
+
+
+    public_key = Column(Text , nullable=False)
+
+
+    encrypted_private_key = Column(Text , nullable=False )
+
+
+    salt = Column(String , nullable=False)
+    private_key_iv = Column(String , nullable=False)
+
+
+    role = Column(String , default="User")
+    created_at = Column(DateTime(timezone=True) , server_default=func.now())
