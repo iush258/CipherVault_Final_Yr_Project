@@ -1,12 +1,12 @@
 'use client';
 import React, { createContext, useContext, useState, useEffect } from 'react';
+import api from '../services/api';
 
 const AuthContext = createContext();
 
-// Simple ECC helper to generate mock key pair
 const generateMockECCKeys = () => {
   const chars = '0123456789abcdef';
-  let pub = '04'; // uncompressed format indicator
+  let pub = '04';
   let priv = '';
   for (let i = 0; i < 64; i++) {
     pub += chars[Math.floor(Math.random() * 16)];
@@ -23,8 +23,15 @@ export const AuthProvider = ({ children }) => {
 
   useEffect(() => {
     const saved = localStorage.getItem('ciphervault_user');
-    if (saved) setUser(JSON.parse(saved));
+    if (saved) {
+      try {
+        setUser(JSON.parse(saved));
+      } catch {
+        localStorage.removeItem('ciphervault_user');
+      }
+    }
   }, []);
+
   const [keys, setKeys] = useState(null);
   const [securityScore, setSecurityScore] = useState(94);
   const [loading, setLoading] = useState(false);
@@ -37,45 +44,48 @@ export const AuthProvider = ({ children }) => {
 
   const login = async (email, password) => {
     setLoading(true);
-    // Simulate API delay
-    await new Promise((resolve) => setTimeout(resolve, 800));
-    const generatedKeys = generateMockECCKeys();
-    const mockUser = {
-      id: 'usr-8742',
-      name: email.split('@')[0].toUpperCase(),
-      email,
-      role: email.includes('admin') ? 'Admin' : 'User',
-      publicKey: generatedKeys.publicKey,
-      privateKeyStatus: 'Encrypted & Saved In SessionStorage',
-      joinedAt: '2026-04-12',
-      avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=256&auto=format&fit=crop'
-    };
-    setUser(mockUser);
-    setKeys(generatedKeys);
-    localStorage.setItem('ciphervault_user', JSON.stringify(mockUser));
-    setLoading(false);
-    return mockUser;
+    try {
+      const response = await api.post('/auth/login', { email, password });
+      const backendUser = response.data.user;
+      const authUser = {
+        ...backendUser,
+        token: response.data.access_token,
+        publicKey: generateMockECCKeys().publicKey,
+        privateKeyStatus: 'Encrypted & Saved In SessionStorage',
+        joinedAt: new Date().toISOString().split('T')[0],
+        avatarUrl: 'https://images.unsplash.com/photo-1534528741775-53994a69daeb?q=80&w=256&auto=format&fit=crop'
+      };
+
+      setUser(authUser);
+      setKeys(generateMockECCKeys());
+      localStorage.setItem('ciphervault_user', JSON.stringify(authUser));
+      return authUser;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const register = async (name, email, password) => {
     setLoading(true);
-    await new Promise((resolve) => setTimeout(resolve, 1000));
-    const generatedKeys = generateMockECCKeys();
-    const mockUser = {
-      id: `usr-${Math.floor(1000 + Math.random() * 9000)}`,
-      name,
-      email,
-      role: 'User',
-      publicKey: generatedKeys.publicKey,
-      privateKeyStatus: 'Encrypted & Saved In SessionStorage',
-      joinedAt: new Date().toISOString().split('T')[0],
-      avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=256&auto=format&fit=crop'
-    };
-    setUser(mockUser);
-    setKeys(generatedKeys);
-    localStorage.setItem('ciphervault_user', JSON.stringify(mockUser));
-    setLoading(false);
-    return mockUser;
+    try {
+      const response = await api.post('/auth/register', { name, email, password });
+      const backendUser = response.data.user;
+      const authUser = {
+        ...backendUser,
+        token: response.data.access_token,
+        publicKey: generateMockECCKeys().publicKey,
+        privateKeyStatus: 'Encrypted & Saved In SessionStorage',
+        joinedAt: new Date().toISOString().split('T')[0],
+        avatarUrl: 'https://images.unsplash.com/photo-1535713875002-d1d0cf377fde?q=80&w=256&auto=format&fit=crop'
+      };
+
+      setUser(authUser);
+      setKeys(generateMockECCKeys());
+      localStorage.setItem('ciphervault_user', JSON.stringify(authUser));
+      return authUser;
+    } finally {
+      setLoading(false);
+    }
   };
 
   const logout = () => {

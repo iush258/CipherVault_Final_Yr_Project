@@ -1,12 +1,18 @@
 import axios from 'axios';
 
+// Supports the project's Vite setup and the Next.js app-router setup.
+const configuredApiUrl =
+  (typeof import.meta !== 'undefined' && import.meta.env?.VITE_API_URL) ||
+  (typeof process !== 'undefined' && process.env?.NEXT_PUBLIC_API_URL);
+
 // Create Axios Instance
 const api = axios.create({
+<<<<<<< Updated upstream
   baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000/api',
+=======
+  baseURL: configuredApiUrl || 'http://localhost:8000',
+>>>>>>> Stashed changes
   timeout: 10000,
-  headers: {
-    'Content-Type': 'application/json',
-  },
 });
 
 // Request Interceptor (JWT token injection)
@@ -57,6 +63,24 @@ export const mockServices = {
       threatLevel: 'Safe'
     };
   }
+};
+
+// Storage API.  Do not set Content-Type for FormData: the browser supplies the
+// required multipart boundary.
+export const vaultApi = {
+  listFiles: () => api.get('/files/').then(({ data }) => data),
+  listFilesInFolder: (folderId) => api.get(`/files/folder/${folderId}`).then(({ data }) => data),
+  uploadFile: (formData) => api.post('/files/upload', formData).then(({ data }) => data),
+  replaceFile: (fileId, formData) => api.put(`/files/${fileId}`, formData).then(({ data }) => data),
+  downloadFile: (fileId) => api.get(`/files/${fileId}/download`, { responseType: 'arraybuffer' }),
+  deleteFile: (fileId) => api.delete(`/files/${fileId}`),
+
+  listFolders: (parentId) => api.get('/folders', {
+    params: parentId === null || parentId === undefined ? undefined : { parent_id: parentId },
+  }).then(({ data }) => data),
+  getFolder: (folderId) => api.get(`/folders/${folderId}`).then(({ data }) => data),
+  createFolder: ({ name, parent_id = null }) => api.post('/folders', { name, parent_id }).then(({ data }) => data),
+  deleteFolder: (folderId) => api.delete(`/folders/${folderId}`).then(({ data }) => data),
 };
 
 export default api;

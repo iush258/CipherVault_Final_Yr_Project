@@ -30,7 +30,7 @@ services:
     restart: unless-stopped
 
     env_file:
-      - .env
+      - backend/.env
     environment:
       POSTGRES_USER: postgres
       POSTGRES_PASSWORD: postgres
@@ -67,8 +67,9 @@ services:
     restart: unless-stopped
 
     environment:
-      MINIO_ROOT_USER: ${MINIO_ROOT_USER}
-      MINIO_ROOT_PASSWORD: ${MINIO_ROOT_PASSWORD}
+      # Match the credentials used by backend/app/storage/minio_client.py.
+      MINIO_ROOT_USER: ${MINIO_ACCESS_KEY}
+      MINIO_ROOT_PASSWORD: ${MINIO_SECRET_KEY}
 
     command: server /data --console-address ":9001"
 
@@ -84,4 +85,9 @@ services:
 
 volumes:
   postgres_data:
+<<<<<<< Updated upstream
   minio_data:
+=======
+  minio_data:
+  pgadmin_data:
+>>>>>>> Stashed changes
