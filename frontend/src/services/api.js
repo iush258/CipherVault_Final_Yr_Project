@@ -2,8 +2,8 @@ import axios from 'axios';
 
 // Create Axios Instance
 const api = axios.create({
-  baseURL: process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000',
-  timeout: 10000,
+  baseURL: (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/,''),
+  timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
   },
@@ -14,9 +14,13 @@ api.interceptors.request.use(
   (config) => {
     const saved = localStorage.getItem('ciphervault_user');
     if (saved) {
-      const user = JSON.parse(saved);
-      if (user.token) {
-        config.headers.Authorization = `Bearer ${user.token}`;
+      try{
+        const user = JSON.parse(saved);
+        if (user.token) {
+          config.headers.Authorization = `Bearer ${user.token}`;
+        }
+      } catch(err){
+        console.error('Invalid token cache',err);
       }
     }
     return config;

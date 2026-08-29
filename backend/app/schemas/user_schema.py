@@ -13,6 +13,17 @@ class UserRegister(BaseModel):
     private_key_iv:str
 
 
+class UserLogin(BaseModel):
+    email:EmailStr
+    auth_hash:str 
+
+class VerifyEmailRequest(BaseModel):
+    email:EmailStr
+    otp_code:str
+
+class ResendOtpRequest(BaseModel):
+    email:EmailStr
+
 class UserResponse (BaseModel):
     id:str
     name:str
@@ -22,10 +33,11 @@ class UserResponse (BaseModel):
     salt:str
     private_key_iv:str
     role:str
+    is_verified:bool
     created_at:datetime
 
     class Config:
-        form_attributes = True
+        from_attributes = True
 
 class Token(BaseModel):
     access_token : str

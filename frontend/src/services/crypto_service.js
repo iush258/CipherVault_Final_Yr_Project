@@ -9,6 +9,7 @@
  *  4. exportKey / importKey   → serialize key for storage / sharing
  */
 
+
 // ─── Key Generation ───────────────────────────────────────────────────────────
 
 /**
@@ -154,4 +155,57 @@ export function downloadDecryptedFile(buffer, fileName, mimeType = 'application/
   a.download = fileName;
   a.click();
   URL.revokeObjectURL(url);
+}
+
+
+
+// Auth 1. Generating salt Locally Iush Coding 
+
+export function generateSalt(){
+  const array = new Uint8Array(16);
+  window.crypto.getRandomValues(array);
+  return btoa(String.fromCharCode(...array));
+}
+
+// Auth 2 . Derive Auth Hash for login and MasterAES Key to enc and decr local keys
+
+export async function deriveKeyAndHash(masterphrase , salt , email){
+  const encoder = new TextEncoder();
+  const baseKey = await window.crypto.subtle.importKey(
+    "raw",
+    encoder.encode(masterphrase),
+    "PBKDF2",
+    false,
+    ["deriveBits","deriveKey"]
+  );
+
+  // Auth 3. derive AES masterkey to enc or decr private keys and file keys
+  const masterkey = await window.crypto.subtle.deriveKey(
+    {
+      name : "PBKDF2",
+      salt:encoder.encode(salt + email),
+      iterations:100000,
+      hash:"SHA-256"
+    },
+    baseKey,
+    { name : "AES-GCM", length:256},
+    true,
+    ["encrypt","decrypt"]
+  );
+
+
+  // Auth 4. derive auth hash -> sent to python backend for login and register
+  const authBits = await window.crypto.subtle.deriveBits(
+    {
+      name:"PBKDF2",
+      salt: encoder.encode(salt + email + "-auth-purpose"),
+      iterations:100000,
+      hash:"SHA-256"
+    },
+    baseKey,
+    256
+  );
+
+  const authHash = btoa(String.fromCharCode(... new Uint8Array(authBits)));
+  return { masterKey:masterkey , authHash};
 }
