@@ -1,363 +1,289 @@
 # CipherVault
 
-> **Zero-Knowledge Secure Cloud Storage and Encrypted File Sharing System**
+CipherVault is a zero-knowledge cloud storage application. Files are encrypted in the browser before upload, while the FastAPI backend manages accounts, metadata, authentication, email verification, and MinIO storage.
 
-## Overview
+## Current Stack
 
-CipherVault is a secure cloud storage and encrypted file-sharing system that follows a **Zero-Knowledge Architecture**, ensuring that only authorized users can access their files. All files are encrypted on the client side using **AES-256** before being uploaded to the cloud, preventing the server from viewing or decrypting user data.
+- Frontend: Next.js, React, Tailwind CSS
+- Backend: Python, FastAPI, SQLAlchemy, Alembic
+- Database: PostgreSQL
+- Object storage: MinIO
+- Email: SMTP
+- Cryptography: Web Crypto API, AES-GCM, ECDH, SHA-256
 
-The system uses **Elliptic Curve Cryptography (ECC)** for secure key management and **Proxy Re-Encryption (PRE)** for secure file sharing without exposing encryption keys. **SHA-256** hashing is used to verify file integrity, while a **honeypot-based intrusion detection system** monitors suspicious activities such as brute-force attacks and SQL injection attempts. The backend is developed using **Python (FastAPI)**, with encrypted files stored on **AWS S3/Firebase Storage** and metadata maintained in a database.
+## Repository Layout
 
----
-
-# Features
-
-- Client-side AES-256 encryption
-- Zero-Knowledge Architecture
-- Secure File Upload & Download
-- ECC-based Public/Private Key Management
-- Proxy Re-Encryption for Secure File Sharing
-- SHA-256 File Integrity Verification
-- Honeypot-based Intrusion Detection System
-- JWT Authentication
-- Role-Based Access Control
-- File Sharing & Access Revocation
-- Cloud Storage Integration (AWS S3/Firebase)
-
----
-
-# Tech Stack
-
-### Frontend
-- React.js
-- HTML5
-- CSS3
-- JavaScript
-- Axios
-
-### Backend
-- Python 3.11+
-- FastAPI
-- SQLAlchemy
-- Uvicorn
-
-### Database
-- PostgreSQL / MySQL
-
-### Cloud Storage
-- AWS S3 / Firebase Storage / MinIO for development
-
-### Cryptography
-- AES-256
-- ECC
-- Proxy Re-Encryption
-- SHA-256
-
-### Authentication
-- JWT
-- Passlib (Password Hashing)
-
----
-
-# Project Structure
-
+```text
+backend/       FastAPI application, database models, services, and migrations
+frontend/      Next.js application
+docker-compose.yml
 ```
-CipherVault/
-│
-├── frontend/
-│   ├── public/
-│   ├── src/
-│   │   ├── assets/
-│   │   ├── components/
-│   │   ├── pages/
-│   │   ├── layouts/
-│   │   ├── services/
-│   │   ├── hooks/
-│   │   ├── context/
-│   │   ├── utils/
-│   │   ├── App.jsx
-│   │   └── main.jsx
-│   ├── package.json
-│   └── vite.config.js
-│
-├── backend/
-│   ├── app.py
-│   ├── config.py
-│   ├── requirements.txt
-│   ├── .env
-│   │
-│   ├── routes/
-│   │   ├── auth.py
-│   │   ├── files.py
-│   │   ├── sharing.py
-│   │   ├── revoke.py
-│   │   └── admin.py
-│   │
-│   ├── controllers/
-│   │   ├── auth_controller.py
-│   │   ├── file_controller.py
-│   │   ├── share_controller.py
-│   │   └── user_controller.py
-│   │
-│   ├── services/
-│   │   ├── aes_service.py
-│   │   ├── ecc_service.py
-│   │   ├── pre_service.py
-│   │   ├── hash_service.py
-│   │   ├── storage_service.py
-│   │   ├── jwt_service.py
-│   │   └── honeypot_service.py
-│   │
-│   ├── middleware/
-│   │   ├── auth.py
-│   │   ├── logger.py
-│   │   └── rate_limiter.py
-│   │
-│   ├── database/
-│   │   ├── db.py
-│   │   ├── models.py
-│   │   └── migrations/
-│   │
-│   ├── uploads/
-│   ├── logs/
-│   └── tests/
-│
-├── docs/
-├── README.md
-├── LICENSE
-└── .gitignore
-```
-
----
-
-# System Workflow
-
-1. User registers and logs in.
-2. ECC public/private key pair is generated.
-3. User uploads a file.
-4. AES-256 key is generated.
-5. File is encrypted locally.
-6. AES key is encrypted using the user's public key.
-7. Encrypted file is stored in AWS S3/Firebase.
-8. Metadata and encrypted key are stored in the database.
-9. Owner shares the file.
-10. Proxy Re-Encryption securely transforms the encrypted key.
-11. Recipient decrypts the AES key using their private key.
-12. SHA-256 verifies file integrity before opening.
-
----
-
-# Installation & Setup (New Device)
 
 ## Prerequisites
 
-Install the following:
+Install the following on the new device:
 
-- Python 3.11+
-- Node.js (18+)
-- npm
 - Git
-- PostgreSQL/MySQL
-- AWS Account (S3) or Firebase Project
+- Python 3.11 or newer
+- Node.js 18 or newer and npm
+- Docker Desktop (Windows/macOS) or Docker Engine plus Compose (Linux)
 
----
+Docker is the recommended way to run PostgreSQL and MinIO on every platform. PostgreSQL and MinIO may also be installed natively, but the connection values must match the environment files below.
 
-## 1. Clone Repository
-
-```bash
-git clone https://github.com/yourusername/CipherVault.git
-cd CipherVault
-```
-
----
-
-## 2. Backend Setup
-
-Navigate to backend folder.
+## 1. Clone the Repository
 
 ```bash
-cd backend
+git clone <your-github-repository-url>
+cd CipherVault_Final_Yr_Project
 ```
 
-Create a virtual environment.
+Do not commit real passwords, SMTP credentials, or API keys. The repository ignores `.env` files. Use the example files as templates.
 
-**Windows**
+## 2. Configure Docker Services
+
+Copy the root Docker environment template:
+
+### Linux and macOS
 
 ```bash
-python -m venv venv
-venv\Scripts\activate
+cp backend/.env.example .env
 ```
 
-**Linux/Mac**
+### Windows PowerShell
 
-```bash
-python3 -m venv venv
-source venv/bin/activate
+```powershell
+Copy-Item backend\.env.example .env
 ```
 
-Install dependencies.
-
-```bash
-pip install -r requirements.txt
-```
-
----
-
-## 3. Configure Environment Variables
-
-Create a `.env` file inside the backend folder.
+Edit the root `.env` and set at least:
 
 ```env
-DATABASE_URL=postgresql://username:password@localhost/ciphervault
-
-SECRET_KEY=your-secret-key
-
-AWS_ACCESS_KEY=xxxxxxxx
-
-AWS_SECRET_KEY=xxxxxxxx
-
-AWS_BUCKET_NAME=your-bucket
-
-AWS_REGION=ap-south-1
-
-JWT_SECRET=your-jwt-secret
-
-ENCRYPTION_MODE=AES256
+POSTGRES_USER=postgres
+POSTGRES_PASSWORD=postgres
+POSTGRES_DB=ciphervault
+PGADMIN_EMAIL=admin@ciphervault.com
+PGADMIN_PASSWORD=change-this-password
+MINIO_ROOT_USER=minioadmin
+MINIO_ROOT_PASSWORD=change-this-password
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/ciphervault
 ```
 
----
-
-## 4. Create Database
-
-Create the database.
-
-Example (PostgreSQL):
-
-```sql
-CREATE DATABASE ciphervault;
-```
-
-Run migrations or create tables.
+Start PostgreSQL and MinIO:
 
 ```bash
-python create_tables.py
+docker compose up -d postgres minio
 ```
 
-or
+Useful service addresses:
+
+- PostgreSQL: `localhost:5432`
+- MinIO API: `http://localhost:9000`
+- MinIO Console: `http://localhost:9001`
+
+The backend creates the `ciphervault-files` bucket when it starts.
+
+## 3. Backend Setup
+
+Open a new terminal and enter the backend directory:
+
+```bash
+cd CipherVault_Final_Yr_Project/backend
+```
+
+### Windows PowerShell
+
+```powershell
+py -3 -m venv .venv
+\.venv\Scripts\Activate.ps1
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+Copy-Item .env.example .env
+```
+
+If PowerShell blocks activation, run:
+
+```powershell
+Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
+```
+
+### Linux
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+### macOS
+
+```bash
+python3 -m venv .venv
+source .venv/bin/activate
+python -m pip install --upgrade pip
+pip install -r requirements.txt
+cp .env.example .env
+```
+
+Edit `backend/.env`. The database, MinIO, and CORS values should normally be:
+
+```env
+DATABASE_URL=postgresql+psycopg://postgres:postgres@localhost:5432/ciphervault
+MINIO_ENDPOINT=localhost:9000
+MINIO_ACCESS_KEY=minioadmin
+MINIO_SECRET_KEY=change-this-to-the-minio-root-password
+MINIO_BUCKET=ciphervault-files
+MINIO_SECURE=False
+ALLOWED_ORIGINS=http://localhost:3000,http://127.0.0.1:3000
+```
+
+Add working SMTP settings so registration and resend can deliver OTP emails:
+
+```env
+SMTP_HOST=smtp.gmail.com
+SMTP_PORT=587
+SMTP_USERNAME=your-sender@example.com
+SMTP_PASSWORD=your-smtp-app-password
+SMTP_FROM_EMAIL=your-sender@example.com
+```
+
+For Gmail, use an App Password rather than the normal account password. Never commit `backend/.env`.
+
+Run the database migrations from the `backend` directory while the virtual environment is active:
 
 ```bash
 alembic upgrade head
 ```
 
----
-
-## 5. Run Backend
+Start the API:
 
 ```bash
-uvicorn app:app --reload
+uvicorn app.main:app --reload
 ```
 
-Backend will start at:
+The API is available at `http://localhost:8000`. Interactive API documentation is at `http://localhost:8000/docs`.
 
-```
-http://localhost:8000
-```
+## 4. Frontend Setup
 
----
-
-## 6. Frontend Setup
-
-Open a new terminal.
+Open a second terminal at the repository root and enter `frontend`:
 
 ```bash
-cd frontend
+cd CipherVault_Final_Yr_Project/frontend
 ```
 
-Install packages.
+Install dependencies on Windows, Linux, or macOS:
 
 ```bash
 npm install
 ```
 
-Create `.env`
+Create the frontend environment file:
+
+### Windows PowerShell
+
+```powershell
+Copy-Item .env.example .env.local
+```
+
+### Linux and macOS
+
+```bash
+cp .env.example .env.local
+```
+
+Confirm `.env.local` contains:
 
 ```env
 NEXT_PUBLIC_API_URL=http://localhost:8000
 ```
 
-Run React application.
+Start the frontend:
 
 ```bash
 npm run dev
 ```
 
-Frontend runs at:
+Open `http://localhost:3000` in a browser.
 
-```
-http://localhost:5173
-```
+## Email Verification Flow
 
----
+1. Register a new user.
+2. The backend generates a six-digit OTP and sends it through SMTP.
+3. Enter the OTP on `/verify-email?email=<email>`.
+4. The backend validates the OTP and its ten-minute expiry.
+5. Resend is locked for 60 seconds after each email. The lock is stored in PostgreSQL, so refreshing the page cannot bypass it.
+6. Unverified users cannot log in.
 
-## 7. Verify Installation
+## Common Commands
 
-- Register a new account.
-- Upload a sample file.
-- Verify encrypted upload.
-- Share the file with another user.
-- Download and verify SHA-256 integrity.
-
----
-
-# Required Python Packages
-
-```text
-fastapi
-uvicorn
-sqlalchemy
-psycopg2-binary
-python-dotenv
-python-jose
-passlib[bcrypt]
-cryptography
-pycryptodome
-boto3
-pydantic
-alembic
-```
-
-Install them using:
+Run from the repository root unless noted:
 
 ```bash
-pip install -r requirements.txt
+# Stop Docker services
+docker compose down
+
+# View Docker logs
+docker compose logs -f postgres minio
+
+# Backend syntax check
+cd backend
+python -m compileall -q app
+
+# Show migration state
+alembic current
+
+# Frontend development server
+cd ../frontend
+npm run dev
 ```
 
----
+## Troubleshooting
 
-# Future Enhancements
+### `column users.otp_sent_at does not exist`
 
-- Multi-Factor Authentication (MFA)
-- Folder Sharing
-- File Versioning
-- Blockchain-based Audit Logs
-- AI-powered Intrusion Detection
-- Secure Mobile Application
+The model is newer than the database. Run:
 
----
+```bash
+cd backend
+source .venv/bin/activate  # Linux/macOS
+alembic upgrade head
+```
 
-# Authors
+On Windows PowerShell, activate with `\.venv\Scripts\Activate.ps1` instead.
 
-- Amisha Nishankar
-- Anamika Ghosh
-- Chaitali Matte
-- Anshika Borkar
-- Kajal Warthi
-- Atharva Gaddalwar
-- Amey Sawaikar
-- Ayush Kulmate
+### `SMTP_* is not configured`
 
-**Department of Computer Science & Engineering**
+Add all SMTP variables to `backend/.env` and restart the backend.
 
-**KDK College of Engineering, Nagpur**
+### `password authentication failed for user postgres`
 
-**Academic Year 2026–27**
+Make sure the password in `DATABASE_URL` matches the PostgreSQL password in the root `.env`. If Docker was initialized with older credentials, remove the existing volume only when its data can be discarded:
+
+```bash
+docker compose down -v
+docker compose up -d postgres minio
+```
+
+### Port already in use
+
+Stop the process using port `3000`, `8000`, `5432`, or `9000`, or change the corresponding Docker/frontend configuration.
+
+## GitHub Push Checklist
+
+Before pushing:
+
+```bash
+git status
+git diff --check
+```
+
+Confirm that no `.env` file, SMTP password, database password, or private key is staged. Then commit and push:
+
+```bash
+git add README.md backend/app backend/alembic/versions/20260906_add_otp_sent_at.py frontend/src/pages
+git commit -m "Fix email verification and resend cooldown"
+git push origin main
+```
+
+The current code is ready to push after the migration file and README are included in the commit. Apply `alembic upgrade head` on each new deployment before starting the backend.

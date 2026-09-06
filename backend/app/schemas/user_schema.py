@@ -1,4 +1,4 @@
-from pydantic import BaseModel , EmailStr
+from pydantic import BaseModel , EmailStr, Field
 from typing import Optional
 from datetime import datetime
 
@@ -19,7 +19,7 @@ class UserLogin(BaseModel):
 
 class VerifyEmailRequest(BaseModel):
     email:EmailStr
-    otp_code:str
+    otp_code:str = Field(min_length=6, max_length=6, pattern=r"^\d{6}$")
 
 class ResendOtpRequest(BaseModel):
     email:EmailStr

@@ -1,6 +1,6 @@
 import uuid
 import secrets
-from datetime import datetime , timedelta
+from datetime import datetime , timedelta, timezone
 from fastapi import APIRouter , Depends , HTTPException , status
 from sqlalchemy.orm import Session
 
@@ -11,6 +11,9 @@ from app.core.security import hash_client_hash , verify_client_hash , create_acc
 from app.api.v1.deps import get_current_user
 from app.core.email_service import send_otp_email
 
+
+
+RESEND_COOLDOWN = timedelta(minutes=1)
 
 
 router = APIRouter(prefix="/auth", tags=['auth'])
@@ -32,7 +35,8 @@ def register_user(payload: UserRegister , db:Session = Depends(get_db)):
         raise HTTPException(status_code=400 , detail="Email Already Registered")
 
     otp_code = f"{secrets.randbelow(1000000):06d}"
-    otp_expires_at = datetime.utcnow() + timedelta(minutes=10)
+    otp_sent_at = datetime.now(timezone.utc)
+    otp_expires_at = otp_sent_at + timedelta(minutes=10)
 
     db_user = User(
         id=f"usr - {uuid.uuid4().hex[:8]}",
@@ -46,7 +50,8 @@ def register_user(payload: UserRegister , db:Session = Depends(get_db)):
         role = "Admin" if "admin" in payload.email else "User",
         is_verified=False, 
         otp_code=otp_code,
-        otp_expires_at=otp_expires_at
+        otp_expires_at=otp_expires_at,
+        otp_sent_at=otp_sent_at
     )
 
     db.add(db_user)
@@ -70,19 +75,40 @@ def verify_email(payload: VerifyEmailRequest, db:Session = Depends(get_db)):
     if not user.otp_code or not user.otp_expires_at:
         raise HTTPException(status_code=400,detail="No OTP Found. Please Register Again")
 
-    if datetime.utcnow() > user.otp_expires_at:
+    if datetime.now(timezone.utc) > user.otp_expires_at:
         user.otp_code=None
         user.otp_expires_at = None
+        user.otp_sent_at = None
         db.commit()
-        raise HTTPException(status_code=400,detail="Invalid OTP")
+        raise HTTPException(status_code=400,detail="OTP expired. Please request a new one")
+
+    if payload.otp_code.strip() != user.otp_code:
+        raise HTTPException(status_code=400, detail="Invalid OTP")
 
     user.is_verified = True
     user.otp_code = None
     user.otp_expires_at = None
+    user.otp_sent_at = None
     db.commit()
     return{ "message":"Email Verified Successfully"}
 
-@router.post("/resent-otp")
+@router.get("/verification-status")
+def verification_status(email: str, db: Session = Depends(get_db)):
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if user.is_verified or not user.otp_sent_at:
+        return {"is_verified": user.is_verified, "resend_available_in": 0}
+
+    remaining = RESEND_COOLDOWN - (datetime.now(timezone.utc) - user.otp_sent_at)
+    remaining_seconds = max(0, int(remaining.total_seconds()) + 1)
+    return {
+        "is_verified": user.is_verified,
+        "resend_available_in": remaining_seconds,
+    }
+
+@router.post("/resend-otp")
 def resend_otp(payload : ResendOtpRequest, db:Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email).first()
     if not user:
@@ -91,9 +117,19 @@ def resend_otp(payload : ResendOtpRequest, db:Session = Depends(get_db)):
     if user.is_verified:
         return {"message": "User is already verified"}
 
+    now = datetime.now(timezone.utc)
+    if user.otp_sent_at and now - user.otp_sent_at < RESEND_COOLDOWN:
+        remaining_seconds = int((RESEND_COOLDOWN - (now - user.otp_sent_at)).total_seconds()) + 1
+        raise HTTPException(
+            status_code=429,
+            detail=f"Please wait {remaining_seconds} seconds before requesting another OTP",
+            headers={"Retry-After": str(remaining_seconds)},
+        )
+
     otp_code = f"{secrets.randbelow(1000000):06d}"
     user.otp_code = otp_code
-    user.otp_expires_at = datetime.utcnow() + timedelta(minutes=10)
+    user.otp_sent_at = now
+    user.otp_expires_at = now + timedelta(minutes=10)
     db.commit()
 
     send_otp_email(payload.email, otp_code)
@@ -111,6 +147,9 @@ def login_user(payload: UserLogin, db:Session = Depends(get_db)):
     user = db.query(User).filter(User.email== payload.email).first()
     if not user or not verify_client_hash(user.hashed_auth_hash,payload.auth_hash):
         raise HTTPException(status_code=401 , detail="Invalid Credentials")
+
+    if not user.is_verified:
+        raise HTTPException(status_code=403, detail="Email is not verified")
 
 
     # generate JWT TOKEN

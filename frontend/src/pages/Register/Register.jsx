@@ -35,9 +35,10 @@ export const Register = () => {
 
   const onSubmit = async (data) => {
     try {
-      await authRegister(data.name, data.email, data.password);
+      const user = await authRegister(data.name, data.email, data.password);
+      if (!user?.email) throw new Error('Registration failed.');
       toast.success('Secure User Account & ECC Key pairs initialized!');
-      router.push('/verify-email');
+      router.push(`/verify-email?email=${encodeURIComponent(data.email)}`);
     } catch {
       toast.error('Registration failed.');
     }
