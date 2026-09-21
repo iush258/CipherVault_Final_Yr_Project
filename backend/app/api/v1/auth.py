@@ -11,6 +11,8 @@ from app.core.security import hash_client_hash , verify_client_hash , create_acc
 from app.api.v1.deps import get_current_user
 from app.core.email_service import send_otp_email
 
+import os
+import base64
 
 
 RESEND_COOLDOWN = timedelta(minutes=1)
@@ -18,7 +20,34 @@ RESEND_COOLDOWN = timedelta(minutes=1)
 
 router = APIRouter(prefix="/auth", tags=['auth'])
 
+@router.get("/vault-salt")
+def get_vault_salt(email: str, db: Session = Depends(get_db)):
 
+    print("EMAIL RECEIVED:", repr(email))
+
+    user = db.query(User).filter(
+        User.email == email
+    ).first()
+
+    print("USER FOUND:", user)
+
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="Email not found"
+        )
+
+    if not user.vault_salt:
+        raise HTTPException(
+            status_code=500,
+            detail="Vault salt not initialized"
+        )
+
+    return {
+        "salt": base64.b64encode(
+            user.vault_salt
+        ).decode()
+    }
 # enpoint for client to get unique salt to derive their keys during login
 @router.get('/salt')
 def get_user_salt(email:str, db:Session = Depends(get_db)):
@@ -46,6 +75,7 @@ def register_user(payload: UserRegister , db:Session = Depends(get_db)):
         public_key=payload.public_key,
         encrypted_private_key= payload.encrypted_private_key,
         salt=payload.salt,
+        vault_salt=secrets.token_bytes(16),
         private_key_iv=payload.private_key_iv,
         role = "Admin" if "admin" in payload.email else "User",
         is_verified=False, 

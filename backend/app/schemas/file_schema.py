@@ -5,3 +5,4 @@ class UploadResponse(BaseModel):
     filename: str
     object_key: str
     bucket: str
+    encryption_iv: str | None = None

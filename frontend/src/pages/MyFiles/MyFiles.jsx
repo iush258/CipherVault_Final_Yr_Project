@@ -1,5 +1,8 @@
 "use client";
 
+//temporarily
+import { useVault } from "@/context/VaultContext";
+
 import React, { useState, useEffect } from "react"; // Added useEffect
 import { useFiles } from "../../context/FileContext";
 import { DashboardLayout } from "../../layouts/DashboardLayout";
@@ -20,15 +23,29 @@ import {
   Database,
 } from "lucide-react";
 import toast from "react-hot-toast";
+
 import {
+  deriveKEK,
+  unwrapFileKey,
   decryptFile,
-  importKeyFromBase64,
-  base64ToBuffer,
   downloadDecryptedFile,
+  base64ToBuffer,
+  base64ToUint8Array,
 } from "../../services/crypto_service";
+import { email } from "zod";
+
+// import {
+//   decryptFile,
+//   importKeyFromBase64,
+//   base64ToBuffer,
+//   downloadDecryptedFile,
+// } from "../../services/crypto_service";
 
 export const MyFiles = () => {
-  // 1. Get setFiles from context to update the global list
+  const [showPasswordDialog, setShowPasswordDialog] = useState(false);
+  const [encryptionPassword, setEncryptionPassword] = useState("");
+  const [fileToDownload, setFileToDownload] = useState(null); // 1. Get setFiles from context to update the global list
+
   const { files, setFiles, deleteFile, renameFile, isGridView, setIsGridView } =
     useFiles();
   const [searchTerm, setSearchTerm] = useState("");
@@ -43,6 +60,17 @@ export const MyFiles = () => {
 
   const types = ["all", "pdf", "presentation", "database", "key"];
 
+  const {
+  vaultKey,
+  vaultUnlocked,
+  unlockVault,
+  lockVault,
+} = useVault();
+
+console.log("Vault unlocked:", vaultUnlocked);
+console.log("Vault key:", vaultKey);
+
+
   // ─── NEW: FETCH FILES FROM BACKEND ───────────────────────────────────────
   const fetchRealFiles = async () => {
     try {
@@ -55,7 +83,7 @@ export const MyFiles = () => {
       }
 
       const data = await res.json();
-
+      console.log("API FILES:", data);
       // SAFETY CHECK: Ensure data is an array before mapping
       if (Array.isArray(data)) {
         const mappedFiles = data.map((f) => ({
@@ -63,15 +91,35 @@ export const MyFiles = () => {
           name: f.filename,
           size: f.size,
           type: f.filename.split(".").pop() || "bin",
+
+          // IMPORTANT: keep the file encryption IV
+          encryption_iv: f.encryption_iv,
+
           uploadDate: new Date(f.created_at || Date.now())
             .toISOString()
             .split("T")[0],
+
           algorithm: "AES-256-GCM",
           hash: f.checksum,
           cloudProvider: "AWS-S3 (MinIO)",
           status: "Encrypted",
           sharedWith: [],
+
         }));
+        // const mappedFiles = data.map((f) => ({
+        //   id: f.id,
+        //   name: f.filename,
+        //   size: f.size,
+        //   type: f.filename.split(".").pop() || "bin",
+        //   uploadDate: new Date(f.created_at || Date.now())
+        //     .toISOString()
+        //     .split("T")[0],
+        //   algorithm: "AES-256-GCM",
+        //   hash: f.checksum,
+        //   cloudProvider: "AWS-S3 (MinIO)",
+        //   status: "Encrypted",
+        //   sharedWith: [],
+        // }));
         setFiles(mappedFiles);
       } else {
         console.error("Received non-array data from backend:", data);
@@ -122,42 +170,198 @@ export const MyFiles = () => {
       return sortOrder === "asc" ? comparison : -comparison;
     });
 
-  const handleDownload = async (file) => {
-    // Look for the key in sessionStorage (keys are stored as key_{id})
-    const vaultRaw = sessionStorage.getItem(`key_${file.id}`);
+  // const handleDownload = async (file,password) => {
+  //   if (!password) {
+  //     toast.error("Enter your encryption password first.");
+  //     return;
+  //   }
 
-    if (!vaultRaw) {
-      toast.error("Decryption key not found in this session.");
+  //   try {
+  //     toast.loading("Initializing Decryption...", { id: "down" });
+
+  //     // 1. Fetch encrypted file from backend / MinIO
+  //     const response = await fetch(
+  //       `${process.env.NEXT_PUBLIC_API_URL}/files/${file.id}/download`,
+  //     );
+
+  //     if (!response.ok) {
+  //       throw new Error("Failed to download encrypted file");
+  //     }
+
+  //     const encryptedBuffer = await response.arrayBuffer();
+
+  //     // 2. Fetch protected DEK metadata from PostgreSQL
+  //     const keyResponse = await fetch(
+  //       `${process.env.NEXT_PUBLIC_API_URL}/files/${file.id}/key`,
+  //     );
+
+  //     if (!keyResponse.ok) {
+  //       throw new Error("Protected file key not found");
+  //     }
+
+  //     const keyData = await keyResponse.json();
+
+  //     // 3. Decode protected key material
+  //     const encryptedDEK = base64ToBuffer(keyData.encrypted_dek);
+
+  //     const keyWrapIV = base64ToUint8Array(keyData.key_wrap_iv);
+
+  //     const salt = base64ToUint8Array(keyData.salt);
+
+  //     // 4. Derive the same KEK from the user's password
+  //     const kek = await deriveKEK(password, salt);
+
+  //     // 5. Unwrap/recover the original AES-256 DEK
+  //     const fileKey = await unwrapFileKey(encryptedDEK, keyWrapIV, kek);
+
+  //     // 6. Get the original file encryption IV
+  //     const fileIV = base64ToUint8Array(file.encryption_iv);
+
+  //     // 7. Decrypt locally in the browser
+  //     const plaintext = await decryptFile(encryptedBuffer, fileIV, fileKey);
+
+  //     // 8. Download the original plaintext file
+  //     downloadDecryptedFile(
+  //       plaintext,
+  //       file.name,
+  //       file.mimeType || "application/octet-stream",
+  //     );
+
+  //     toast.success(`Integrity Verified. Downloaded: ${file.name}`, {
+  //       id: "down",
+  //     });
+  //   } catch (err) {
+  //     console.error(err);
+
+  //     toast.error(`Decryption failed: ${err.message}`, { id: "down" });
+  //   }
+  // };
+
+  const handleDownload = async (file, password) => {
+    console.log("DOWNLOAD FILE:", file);
+
+    if (!file) {
+      toast.error("No file selected for download.");
+      return;
+    }
+    if (!password) {
+      toast.error("Enter your encryption password first.");
       return;
     }
 
     try {
-      toast.loading("Initializing Decryption...", { id: "down" });
+      toast.loading("Initializing Decryption...", {
+        id: "down",
+      });
 
-      // 1. Fetch encrypted bytes from MinIO (via Backend)
-      // Note: You might need to create a GET /files/{id}/download endpoint on backend
+      // Download encrypted file
       const response = await fetch(
         `${process.env.NEXT_PUBLIC_API_URL}/files/${file.id}/download`,
       );
+
+      if (!response.ok) {
+        throw new Error("Failed to download encrypted file");
+      }
+
       const encryptedBuffer = await response.arrayBuffer();
 
-      const { ivB64, keyB64 } = JSON.parse(vaultRaw);
-      const key = await importKeyFromBase64(keyB64);
-      const iv = new Uint8Array(base64ToBuffer(ivB64));
+      // Get protected DEK
+      const keyResponse = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/files/${file.id}/key`,
+      );
 
-      // 2. Decrypt locally
-      const plaintext = await decryptFile(encryptedBuffer, iv, key);
+      if (!keyResponse.ok) {
+        throw new Error("Protected file key not found");
+      }
 
-      downloadDecryptedFile(plaintext, file.name);
+      const keyData = await keyResponse.json();
+
+      console.log("FILE OBJECT:", file);
+      console.log("ENCRYPTION IV:", file.encryption_iv);
+      // console.log("FILE OBJECT:", file);
+      console.log("FILE IV:", file.encryption_iv);
+
+      console.log("KEY DATA:", keyData);
+
+      console.log("encrypted_dek:", keyData.encrypted_dek);
+
+      console.log("key_wrap_iv:", keyData.key_wrap_iv);
+
+      console.log("salt:", keyData.salt);
+
+      // Convert stored values back to bytes
+      const encryptedDEK = base64ToUint8Array(keyData.encrypted_dek);
+
+      const keyWrapIV = base64ToUint8Array(keyData.key_wrap_iv);
+
+      const salt = base64ToUint8Array(keyData.salt);
+
+      // Derive KEK from user's password
+      const kek = await deriveKEK(password, salt);
+
+      // Unwrap the original AES file key
+      const fileKey = await unwrapFileKey(encryptedDEK, keyWrapIV, kek);
+
+      // File encryption IV
+      const fileIV = base64ToUint8Array(file.encryption_iv);
+
+      // AES-256-GCM decryption
+      const plaintext = await decryptFile(encryptedBuffer, fileIV, fileKey);
+
+      // Download original file
+      downloadDecryptedFile(
+        plaintext,
+        file.name,
+        file.mimeType || "application/octet-stream",
+      );
+
       toast.success(`Integrity Verified. Downloaded: ${file.name}`, {
         id: "down",
       });
     } catch (err) {
+      console.error(err);
+
       toast.error(`Decryption failed: ${err.message}`, { id: "down" });
     }
   };
 
+  // const handleDownload = async (file) => {
+  //   // Look for the key in sessionStorage (keys are stored as key_{id})
+  //   const vaultRaw = sessionStorage.getItem(`key_${file.id}`);
+
+  //   if (!vaultRaw) {
+  //     toast.error("Decryption key not found in this session.");
+  //     return;
+  //   }
+
+  //   try {
+  //     toast.loading("Initializing Decryption...", { id: "down" });
+
+  //     // 1. Fetch encrypted bytes from MinIO (via Backend)
+  //     // Note: You might need to create a GET /files/{id}/download endpoint on backend
+  //     const response = await fetch(
+  //       `${process.env.NEXT_PUBLIC_API_URL}/files/${file.id}/download`,
+  //     );
+  //     const encryptedBuffer = await response.arrayBuffer();
+
+  //     const { ivB64, keyB64 } = JSON.parse(vaultRaw);
+  //     const key = await importKeyFromBase64(keyB64);
+  //     const iv = new Uint8Array(base64ToBuffer(ivB64));
+
+  //     // 2. Decrypt locally
+  //     const plaintext = await decryptFile(encryptedBuffer, iv, key);
+
+  //     downloadDecryptedFile(plaintext, file.name);
+  //     toast.success(`Integrity Verified. Downloaded: ${file.name}`, {
+  //       id: "down",
+  //     });
+  //   } catch (err) {
+  //     toast.error(`Decryption failed: ${err.message}`, { id: "down" });
+  //   }
+  // };
+
   // NEW: Updated Delete to talk to Backend
+
   const handleDelete = async (id) => {
     // 1. Ask for confirmation (Safety first!)
     if (
@@ -167,9 +371,12 @@ export const MyFiles = () => {
 
     try {
       // 2. Call the Backend DELETE endpoint
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/files/${id}`, {
-        method: "DELETE",
-      });
+      const res = await fetch(
+        `${process.env.NEXT_PUBLIC_API_URL}/files/${id}`,
+        {
+          method: "DELETE",
+        },
+      );
 
       if (res.ok) {
         // 3. Update the UI immediately without refreshing the page
@@ -406,7 +613,13 @@ export const MyFiles = () => {
                             <Edit3 className="w-4 h-4" />
                           </button>
                           <button
-                            onClick={() => handleDownload(file)}
+                            // onClick={() => handleDownload(file)
+                            onClick={() => {
+                              setFileToDownload(file);
+                              console.log("this is file ${activeFile}");
+                              setEncryptionPassword("");
+                              setShowPasswordDialog(true);
+                            }}
                             className="p-1 rounded text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40"
                             title="Decrypt Download"
                           >
@@ -567,15 +780,11 @@ export const MyFiles = () => {
                   variant="outline"
                   size="sm"
                   className="w-full"
-                  onClick={() => handleDownload(activeFile)}
+                  // onClick={() => handleDownload(activeFile)}
                 >
                   Verify Integrity
                 </Button>
-                <Button
-                  size="sm"
-                  className="w-full"
-                  onClick={() => handleDownload(activeFile)}
-                >
+                <Button size="sm" className="w-full">
                   Decrypt and Download
                 </Button>
               </div>
@@ -583,6 +792,77 @@ export const MyFiles = () => {
           </div>
         )}
       </div>
+      <Button
+  onClick={async () => {
+    try {
+      await unlockVault(
+        "vihed83777@airychen.com",
+        "YOUR_VAULT_PASSWORD_HERE"
+      );
+
+      console.log("VAULT UNLOCKED");
+    } catch (error) {
+      console.error("VAULT UNLOCK FAILED:", error);
+    }
+  }}
+>
+  Test Vault Unlock
+</Button>
+
+      {showPasswordDialog && (
+        <div
+          className="fixed inset-0 z-[9999] flex items-center justify-center"
+          style={{
+            backgroundColor: "rgba(0, 0, 0, 0.7)",
+          }}
+        >
+          <div className="w-[400px] rounded-xl bg-white p-6 shadow-2xl">
+            <h2 className="text-xl font-semibold text-black">Decrypt File</h2>
+
+            <p className="mt-2 text-sm text-gray-600">
+              Enter your encryption password.
+            </p>
+
+            <input
+              type="password"
+              value={encryptionPassword}
+              onChange={(e) => setEncryptionPassword(e.target.value)}
+              placeholder="Encryption password"
+              autoFocus
+              className="mt-4 w-full rounded-md border border-gray-300 px-3 py-2 text-black"
+            />
+
+            <div className="mt-5 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => {
+                  setShowPasswordDialog(false);
+                  setEncryptionPassword("");
+                  // setFileToDownload(null);
+                }}
+                className="rounded-md border px-4 py-2 text-black"
+              >
+                Cancel
+              </button>
+
+              <button
+                type="button"
+                disabled={!encryptionPassword}
+                onClick={() => {
+                  handleDownload(fileToDownload, encryptionPassword);
+
+                  setShowPasswordDialog(false);
+                  setEncryptionPassword("");
+                  setFileToDownload(null);
+                }}
+                className="rounded-md bg-black px-4 py-2 text-white disabled:opacity-50"
+              >
+                Decrypt
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </DashboardLayout>
   );
 };

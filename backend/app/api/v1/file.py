@@ -41,7 +41,13 @@ def get_files(db: Session = Depends(get_db)):
             id=f.id,
             filename=f.original_filename, 
             object_key=f.object_key,
-            bucket=f.bucket_name
+            bucket=f.bucket_name,
+            # encryption_iv=f.encryption_iv
+             encryption_iv=(
+                base64.b64encode(f.encryption_iv).decode()
+                if f.encryption_iv
+                else None
+            ),
         ) for f in db_files
     ]
 

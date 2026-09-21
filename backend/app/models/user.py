@@ -2,6 +2,7 @@ import uuid
 from sqlalchemy import Column , String , Text , DateTime , Boolean
 from sqlalchemy.sql import func
 from app.database.base import Base
+from sqlalchemy import Column, LargeBinary
 
 class User(Base):
     __tablename__="users"
@@ -20,4 +21,4 @@ class User(Base):
     otp_code = Column(String , nullable=True)
     otp_expires_at = Column (DateTime(timezone=True), nullable=True)
     otp_sent_at = Column (DateTime(timezone=True), nullable=True)
-
+    vault_salt = Column(LargeBinary, nullable=True)

@@ -1,9 +1,11 @@
-import './globals.css';
-import { Providers } from '@/components/Providers';
+import "./globals.css";
+import { Providers } from "@/components/Providers";
+import { VaultProvider } from "@/context/VaultContext";
 
 export const metadata = {
-  title: 'CipherVault — Zero-Knowledge Secure Cloud Storage',
-  description: 'Secure cloud storage with AES-256-GCM client-side encryption and ECC key management.',
+  title: "CipherVault — Zero-Knowledge Secure Cloud Storage",
+  description:
+    "Secure cloud storage with AES-256-GCM client-side encryption and ECC key management.",
 };
 
 export default function RootLayout({ children }) {
@@ -30,8 +32,13 @@ export default function RootLayout({ children }) {
           }}
         />
       </head>
-      <body suppressHydrationWarning className="bg-slate-50 dark:bg-[#070b13] text-slate-900 dark:text-slate-100 antialiased transition-colors duration-200">
+      <body
+        suppressHydrationWarning
+        className="bg-slate-50 dark:bg-[#070b13] text-slate-900 dark:text-slate-100 antialiased transition-colors duration-200"
+      >
+        <VaultProvider>
         <Providers>{children}</Providers>
+        </VaultProvider>
       </body>
     </html>
   );
