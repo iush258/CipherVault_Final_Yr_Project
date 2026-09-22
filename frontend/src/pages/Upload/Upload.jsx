@@ -35,8 +35,8 @@ export const Upload = () => {
   const [uploading, setUploading] = useState(false);
   const [currentStep, setCurrentStep] = useState(-1);
   const [encryptedResults, setEncryptedResults] = useState([]);
-  const [encryptionPassword, setEncryptionPassword] = useState("");
-  const { vaultKey, vaultUnlocked } = useVault();
+  // const [encryptionPassword, setEncryptionPassword] = useState("");
+  const { requestVaultUnlock } = useVault();
   const steps = [
     {
       title: "Reading File Bytes",
@@ -104,8 +104,13 @@ export const Upload = () => {
   const executeUpload = async () => {
     if (!selectedFiles.length) return;
 
-    if (!vaultUnlocked || !vaultKey) {
-      toast.error("Unlock your vault first.");
+    let unlockedVaultKey;
+    try {
+      unlockedVaultKey = await requestVaultUnlock();
+    } catch (err) {
+      if (err.message !== "Vault unlock cancelled") {
+        toast.error(err.message || "Unable to unlock your vault.");
+      }
       return;
     }
     // if (!encryptionPassword) {
@@ -183,7 +188,10 @@ export const Upload = () => {
         // const kek = await deriveKEK(encryptionPassword, salt);
 
         // Encrypt/wrap the file's AES DEK
-        const { encryptedDEK, keyWrapIV } = await wrapFileKey(key, vaultKey);
+        const { encryptedDEK, keyWrapIV } = await wrapFileKey(
+          key,
+          unlockedVaultKey,
+        );
 
         // Convert protected key material to Base64
         const encryptedDEKB64 = uint8ArrayToBase64(
@@ -236,6 +244,7 @@ export const Upload = () => {
           size: originalSize,
           type: originalType.split("/")[1] || "bin",
           encryption_iv: ivB64,
+          uploadTimestamp: new Date().toISOString(),
           uploadDate: new Date().toISOString().split("T")[0],
           algorithm: "AES-256-GCM",
           hash: digest,
@@ -256,7 +265,7 @@ export const Upload = () => {
     setUploading(false);
     setSelectedFiles([]);
     setCurrentStep(-1);
-    setEncryptionPassword("");
+    // setEncryptionPassword("");
 
     toast.success(`${results.length} resources moved to secure vault!`);
   };
@@ -494,12 +503,12 @@ export const Upload = () => {
                   >
                     Clear
                   </Button>
-                  <input
+                  {/* <input
                     type="password"
-                    value={encryptionPassword}
+                    // value={encryptionPassword}
                     onChange={(e) => setEncryptionPassword(e.target.value)}
                     placeholder="Enter encryption password"
-                  />
+                  /> */}
                   <Button size="sm" onClick={executeUpload} icon={Lock}>
                     Encrypt & Upload
                   </Button>

@@ -84,6 +84,7 @@ export const AuthProvider = ({ children }) => {
   );
 
   setKeys({ publicKey: user.public_key, privateKey: privateKey });
+  localStorage.setItem("ciphervault_user", JSON.stringify(user));
   setUser(user);
   setLoading(false);
   return user;
@@ -164,6 +165,7 @@ const register = async (name, email, password) => {
   
   // Iush Store the decryped Master Key securely in React state / session storage (never local storage)
   setKeys({ publicKey: publicKeyStr, privateKey: keyPair.privateKey });
+  localStorage.setItem("ciphervault_user", JSON.stringify(user));
   setUser(user);
   setLoading(false);
   return user;

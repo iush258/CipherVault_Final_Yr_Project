@@ -1,6 +1,7 @@
 import "./globals.css";
 import { Providers } from "@/components/Providers";
 import { VaultProvider } from "@/context/VaultContext";
+import VaultUnlockDialog from "@/components/VaultUnlockDialog";
 
 export const metadata = {
   title: "CipherVault — Zero-Knowledge Secure Cloud Storage",
@@ -37,7 +38,10 @@ export default function RootLayout({ children }) {
         className="bg-slate-50 dark:bg-[#070b13] text-slate-900 dark:text-slate-100 antialiased transition-colors duration-200"
       >
         <VaultProvider>
-        <Providers>{children}</Providers>
+          <Providers>{children}
+              <VaultUnlockDialog/>
+          </Providers>
+          
         </VaultProvider>
       </body>
     </html>
