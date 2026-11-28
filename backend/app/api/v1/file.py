@@ -1,27 +1,33 @@
 from fastapi import APIRouter, UploadFile, File, Depends, Form, HTTPException
 from sqlalchemy.orm import Session
-import io
 from fastapi.responses import Response
 from typing import List
 
 from app.database.session import get_db
 from app.models import Folder
+from app.models.user import User
+from app.repositories.file_repository import FileRepository
 from app.services.file_service import FileService
 from app.schemas.file_schema import UploadResponse
-
-# RENAME the database model to avoid conflict with FastAPI's 'File'
-from app.models.file import File as FileModel 
+from app.api.v1.deps import get_current_user
 import base64
 
 router = APIRouter(prefix="/files", tags=["Files"])
 
-def get_or_create_default_folder(db: Session) -> Folder:
-    folder = db.query(Folder).filter(Folder.name == "root").first()
+def get_or_create_default_folder(db: Session, owner_id: str) -> Folder:
+    folder = (
+        db.query(Folder)
+        .filter(
+            Folder.name == "root",
+            Folder.owner_id == owner_id,
+        )
+        .first()
+    )
 
     if folder is not None:
         return folder
 
-    new_folder = Folder(name="root")
+    new_folder = Folder(name="root", owner_id=owner_id)
 
     db.add(new_folder)
     db.commit()
@@ -31,27 +37,31 @@ def get_or_create_default_folder(db: Session) -> Folder:
 
 # 1. GET ALL FILES
 @router.get("/", response_model=List[UploadResponse])
-def get_files(db: Session = Depends(get_db)):
-
-    # 1. Fetch the files from the database
-    db_files = db.query(FileModel).filter(FileModel.is_deleted == False).all()
+def get_files(
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    db_files = FileRepository.get_by_owner(db, current_user.id)
     
     return [
         UploadResponse(
             id=f.id,
             filename=f.original_filename, 
             object_key=f.object_key,
-            bucket=f.bucket_name
+            bucket=f.bucket_name,
+            size=f.size,
+            checksum=f.checksum,
+            created_at=f.created_at,
         ) for f in db_files
     ]
 
-# 2. UPLOAD FILE
 @router.post("/upload", response_model=UploadResponse)
 async def upload_file(
-    file: UploadFile = File(...), # This 'File' is now correctly the FastAPI one
+    file: UploadFile = File(...),
     folder_id: int | None = Form(None),
     encryption_iv:str = Form(...),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     file_data = await file.read()
 
@@ -66,7 +76,7 @@ async def upload_file(
     effective_folder_id = folder_id
     
     if effective_folder_id is None:
-        default_folder = get_or_create_default_folder(db)
+        default_folder = get_or_create_default_folder(db, current_user.id)
         effective_folder_id = default_folder.id
 
     uploaded = FileService.upload_file(
@@ -75,17 +85,22 @@ async def upload_file(
         filename=file.filename,
         content_type=file.content_type,
         folder_id=effective_folder_id,
+        owner_id=current_user.id,
         encryption_iv=iv_bytes,
     )
 
     if isinstance(uploaded, dict) and not uploaded.get("success", True):
-        raise HTTPException(status_code=500, detail=uploaded["error"])
+        status_code = 404 if uploaded["error"] == "Folder not found" else 500
+        raise HTTPException(status_code=status_code, detail=uploaded["error"])
 
     return UploadResponse(
         id=uploaded.id,
         filename=uploaded.original_filename,
         object_key=uploaded.object_key,
         bucket=uploaded.bucket_name,
+        size=uploaded.size,
+        checksum=uploaded.checksum,
+        created_at=uploaded.created_at,
     )
 
 # 3. UPDATE FILE
@@ -94,12 +109,14 @@ async def update_file(
     file_id: int,
     file: UploadFile = File(...),
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     file_data = await file.read()
 
     updated = FileService.update_file(
         db=db,
         file_id=file_id,
+        owner_id=current_user.id,
         file_data=file_data,
         filename=file.filename,
         content_type=file.content_type,
@@ -114,6 +131,9 @@ async def update_file(
         filename=updated.original_filename,
         object_key=updated.object_key,
         bucket=updated.bucket_name,
+        size=updated.size,
+        checksum=updated.checksum,
+        created_at=updated.created_at,
     )
 
 
@@ -121,10 +141,12 @@ async def update_file(
 def download_file(
     file_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
     result = FileService.download_file(
         db=db,
         file_id=file_id,
+        owner_id=current_user.id,
     )
 
     if not result["success"]:
@@ -145,8 +167,12 @@ def download_file(
 
 # 4. DELETE FILE
 @router.delete("/{file_id}")
-async def delete_file(file_id: int, db: Session = Depends(get_db)):
-    result = FileService.delete_file(db, file_id)
+async def delete_file(
+    file_id: int,
+    db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
+):
+    result = FileService.delete_file(db, file_id, current_user.id)
     
     if isinstance(result, dict) and not result.get("success", True):
         raise HTTPException(status_code=404, detail=result["error"])
@@ -159,9 +185,14 @@ async def delete_file(file_id: int, db: Session = Depends(get_db)):
 def get_files_by_folder(
     folder_id: int,
     db: Session = Depends(get_db),
+    current_user: User = Depends(get_current_user),
 ):
-    return FileService.get_files_by_folder(
+    result = FileService.get_files_by_folder(
         db=db,
         folder_id=folder_id,
+        owner_id=current_user.id,
     )
+    if isinstance(result, dict) and not result.get("success", True):
+        raise HTTPException(status_code=404, detail=result["error"])
+    return result
 

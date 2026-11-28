@@ -1,12 +1,14 @@
-from fastapi import FastAPI
-from app.api.v1.file import router as file_router
-from app.api.v1.folder import router as folder_router
-from app.api.v1.auth import router as auth_router
-from fastapi.middleware.cors import CORSMiddleware
-import os 
+import os
 from dotenv import load_dotenv
 
 load_dotenv()
+
+from fastapi import FastAPI
+from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.v1.auth import router as auth_router
+from app.api.v1.file import router as file_router
+from app.api.v1.folder import router as folder_router
 
 app = FastAPI(
     title="CipherVault API",

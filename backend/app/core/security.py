@@ -5,7 +5,9 @@ from argon2 import PasswordHasher
 
 
 ph = PasswordHasher()
-JWT_SECRET = os.getenv("JWT_SECRET_KEY","your-secure-unbreakable-secret-key-goes-here")
+JWT_SECRET = os.getenv("JWT_SECRET_KEY")
+if not JWT_SECRET or len(JWT_SECRET) < 32:
+    raise RuntimeError("JWT_SECRET_KEY must be configured with at least 32 characters.")
 ALGORITHM = "HS256"
 
 

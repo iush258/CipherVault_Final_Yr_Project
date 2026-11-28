@@ -41,7 +41,7 @@ export const EmailVerification = () => {
         if (!response.ok) throw new Error(result.detail || 'Could not load verification status.');
 
         if (result.is_verified) {
-          router.push('/dashboard');
+          router.push('/login');
           return;
         }
 
@@ -92,7 +92,7 @@ export const EmailVerification = () => {
       if (!response.ok) throw new Error(result.detail || 'Verification failed.');
 
       toast.success('Email verified successfully.');
-      router.push('/dashboard');
+      router.push('/login');
     } catch (error) {
       toast.error(error.message);
     }

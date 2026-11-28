@@ -1,3 +1,5 @@
+from datetime import datetime
+
 from pydantic import BaseModel
 
 class UploadResponse(BaseModel):
@@ -5,3 +7,6 @@ class UploadResponse(BaseModel):
     filename: str
     object_key: str
     bucket: str
+    size: int
+    checksum: str
+    created_at: datetime

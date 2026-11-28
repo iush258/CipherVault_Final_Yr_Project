@@ -13,21 +13,28 @@ class FolderRepository:
         return folder
 
     @staticmethod
-    def get_by_id(db: Session, folder_id: int):
+    def get_by_id(db: Session, folder_id: int, owner_id: str):
         return (
             db.query(Folder)
-            .filter(Folder.id == folder_id)
+            .filter(
+                Folder.id == folder_id,
+                Folder.owner_id == owner_id,
+            )
             .first()
         )
 
     @staticmethod
     def get_children(
         db: Session,
-        parent_id: int | None = None,
+        parent_id: int | None,
+        owner_id: str,
     ):
         return (
             db.query(Folder)
-            .filter(Folder.parent_id == parent_id)
+            .filter(
+                Folder.parent_id == parent_id,
+                Folder.owner_id == owner_id,
+            )
             .all()
         )
 

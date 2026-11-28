@@ -153,6 +153,14 @@ SMTP_FROM_EMAIL=your-sender@example.com
 
 For Gmail, use an App Password instead of the normal account password.
 
+Generate a unique JWT signing secret and set `JWT_SECRET_KEY` in `backend/.env`:
+
+```bash
+python -c "import secrets; print(secrets.token_urlsafe(48))"
+```
+
+Keep the same secret across backend instances and do not commit it.
+
 ### 3. Start PostgreSQL and MinIO
 
 From the repository root:
@@ -290,6 +298,10 @@ Ensure the password in `DATABASE_URL` matches `POSTGRES_PASSWORD`. If the existi
 docker compose down -v
 docker compose up -d postgres minio
 ```
+
+### Existing files are missing after upgrading
+
+The ownership migration does not guess the owners of files and folders created before per-user ownership was added. Those records remain unassigned and are not returned by the authenticated API. Assign them to the correct user only after verifying ownership in the database.
 
 ### A port is already in use
 

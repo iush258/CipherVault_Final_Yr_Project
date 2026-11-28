@@ -1,87 +1,67 @@
 'use client';
-import React, { createContext, useContext, useState } from 'react';
+import React, { createContext, useContext, useEffect, useState } from 'react';
+import toast from 'react-hot-toast';
+import { useAuth } from './AuthContext';
+import { authenticatedFetch } from '../services/api';
 
 const FileContext = createContext();
 
-const initialFiles = [
-  {
-    id: 'file-1',
-    name: 'Tax_Return_2025_Encrypted.pdf',
-    size: 2450000, // 2.45 MB
-    type: 'pdf',
-    uploadDate: '2026-07-28',
-    algorithm: 'AES-256-GCM',
-    hash: 'e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855',
-    cloudProvider: 'AWS S3 (KMS Secured)',
-    owner: 'ME',
-    sharedWith: [{ email: 'finance@startup.co', permission: 'Read Only', sharedOn: '2026-07-29' }],
-    status: 'Shared'
-  },
-  {
-    id: 'file-2',
-    name: 'Product_Roadmap_Q3.key',
-    size: 15400000, // 15.4 MB
-    type: 'presentation',
-    uploadDate: '2026-08-01',
-    algorithm: 'ChaCha20-Poly1305',
-    hash: '8f92d4b29c9ef8152c7e0c44298fc1c149afbf4c8996fb92427ae41e4649b934',
-    cloudProvider: 'Proton Encrypted Vault',
-    owner: 'ME',
-    sharedWith: [],
-    status: 'Encrypted'
-  },
-  {
-    id: 'file-3',
-    name: 'Database_Backup_Production.sql.gpg',
-    size: 124500000, // 124.5 MB
-    type: 'database',
-    uploadDate: '2026-08-03',
-    algorithm: 'AES-256-GCM',
-    hash: '5991b7852b855e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495',
-    cloudProvider: 'Storj Decentralized Storage',
-    owner: 'ME',
-    sharedWith: [],
-    status: 'Protected'
-  },
-  {
-    id: 'file-4',
-    name: 'private_ecc_signing_keys.pem',
-    size: 1024, // 1 KB
-    type: 'key',
-    uploadDate: '2026-08-04',
-    algorithm: 'ECC-Secp256k1',
-    hash: 'ca495991b7852b855e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934',
-    cloudProvider: 'Local Only (Zero-Knowledge)',
-    owner: 'ME',
-    sharedWith: [],
-    status: 'Protected'
-  },
-  {
-    id: 'file-5',
-    name: 'Pitch_Deck_V3_Final.pdf',
-    size: 4800000,
-    type: 'pdf',
-    uploadDate: '2026-07-15',
-    algorithm: 'AES-256-GCM',
-    hash: '27ae41e4649b934ca495991b7852b855e3b0c44298fc1c149afbf4c8996fb924',
-    cloudProvider: 'Cloudflare R2 + KMS',
-    owner: 'investor@sequoia.com',
-    sharedWith: [{ email: 'ME', permission: 'Download', sharedOn: '2026-07-20' }],
-    status: 'Shared'
-  }
-];
-
-const initialActivities = [
-  { id: 'act-1', type: 'upload', fileName: 'Database_Backup_Production.sql.gpg', user: 'You', time: '2 hours ago', ip: '185.220.101.4' },
-  { id: 'act-2', type: 'share', fileName: 'Tax_Return_2025_Encrypted.pdf', user: 'You', time: '1 day ago', ip: '185.220.101.4', details: 'Shared with finance@startup.co' },
-  { id: 'act-3', type: 'download', fileName: 'Pitch_Deck_V3_Final.pdf', user: 'You', time: '2 days ago', ip: '109.123.4.92' },
-  { id: 'act-4', type: 'revoke', fileName: 'API_Keys_Prod.json', user: 'You', time: '3 days ago', ip: '185.220.101.4', details: 'Revoked access for demo-user@ciphervault.io' }
-];
-
 export const FileProvider = ({ children }) => {
-  const [files, setFiles] = useState(initialFiles);
-  const [activities, setActivities] = useState(initialActivities);
+  const { user, authReady, isAuthenticated } = useAuth();
+  const [files, setFiles] = useState([]);
+  const [activities, setActivities] = useState([]);
   const [isGridView, setIsGridView] = useState(false);
+
+  useEffect(() => {
+    if (!authReady) return undefined;
+    if (!isAuthenticated) {
+      setFiles([]);
+      setActivities([]);
+      return undefined;
+    }
+
+    let active = true;
+    setFiles([]);
+    setActivities([]);
+
+    const loadFiles = async () => {
+      try {
+        const response = await authenticatedFetch('/files/');
+        if (!response.ok) {
+          throw new Error(`Could not load vault files (${response.status}).`);
+        }
+
+        const data = await response.json();
+        if (!Array.isArray(data)) {
+          throw new Error('The vault returned an invalid file list.');
+        }
+
+        const mappedFiles = data.map((file) => ({
+          id: file.id,
+          name: file.filename,
+          size: file.size,
+          type: file.filename.split('.').pop()?.toLowerCase() || 'bin',
+          uploadDate: new Date(file.created_at).toISOString().split('T')[0],
+          algorithm: 'AES-256-GCM',
+          hash: file.checksum,
+          cloudProvider: 'MinIO',
+          owner: 'ME',
+          status: 'Encrypted',
+          sharedWith: [],
+        }));
+
+        if (active) setFiles(mappedFiles);
+      } catch (error) {
+        console.error('Failed to load vault files:', error);
+        if (active) toast.error('Failed to sync files from the secure vault.');
+      }
+    };
+
+    loadFiles();
+    return () => {
+      active = false;
+    };
+  }, [authReady, isAuthenticated, user?.id]);
 
   const addFile = (newFile) => {
     setFiles((prev) => [newFile, ...prev]);

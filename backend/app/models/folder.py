@@ -28,6 +28,12 @@ class Folder(Base):
         nullable=False,
     )
 
+    owner_id: Mapped[str | None] = mapped_column(
+        ForeignKey("users.id"),
+        index=True,
+        nullable=True,
+    )
+
     # =========================
     # Folder Information
     # =========================

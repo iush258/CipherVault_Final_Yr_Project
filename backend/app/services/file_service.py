@@ -9,9 +9,9 @@ from app.repositories.folder_repository import FolderRepository
 class FileService:
 
     @staticmethod
-    def delete_file(db: Session, file_id: int):
+    def delete_file(db: Session, file_id: int, owner_id: str):
         # 1. Find the file
-        db_file = FileRepository.get_by_id(db, file_id)
+        db_file = FileRepository.get_by_id(db, file_id, owner_id)
         if not db_file:
             return {"success": False, "error": "File not found"}
 
@@ -33,10 +33,11 @@ class FileService:
         filename: str,
         content_type: str,
         folder_id: int,
+        owner_id: str,
         encryption_iv:bytes,
     ):
 
-        if not FolderRepository.get_by_id(db, folder_id):
+        if not FolderRepository.get_by_id(db, folder_id, owner_id):
             return {
                 "success": False,
                 "error": "Folder not found",
@@ -64,6 +65,7 @@ class FileService:
             checksum=checksum,
             encryption_iv=encryption_iv,
             folder_id=folder_id,
+            owner_id=owner_id,
         )
 
         # Save metadata
@@ -76,12 +78,13 @@ class FileService:
     def update_file(
         db: Session,
         file_id: int,
+        owner_id: str,
         file_data: bytes,
         filename: str,
         content_type: str,
     ):
         # 1. Retrieve existing file metadata from DB
-        db_file = FileRepository.get_by_id(db, file_id)
+        db_file = FileRepository.get_by_id(db, file_id, owner_id)
         if not db_file:
             return {"success": False, "error": "File not found"}
 
@@ -118,18 +121,27 @@ class FileService:
     def get_files_by_folder(
         db: Session,
         folder_id: int,
+        owner_id: str,
     ):
+        if not FolderRepository.get_by_id(db, folder_id, owner_id):
+            return {
+                "success": False,
+                "error": "Folder not found",
+            }
+
         return FileRepository.get_by_folder(
             db,
             folder_id,
+            owner_id,
         )
 
     @staticmethod
     def download_file(
         db: Session,
         file_id: int,
+        owner_id: str,
     ):
-        db_file = FileRepository.get_by_id(db, file_id)
+        db_file = FileRepository.get_by_id(db, file_id, owner_id)
 
         if not db_file:
             return {

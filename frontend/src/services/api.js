@@ -1,8 +1,12 @@
 import axios from 'axios';
 
+export const API_BASE_URL = (
+  process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000'
+).replace(/\/$/, '');
+
 // Create Axios Instance
 const api = axios.create({
-  baseURL: (process.env.NEXT_PUBLIC_API_URL || 'http://localhost:8000').replace(/\/$/,''),
+  baseURL: API_BASE_URL,
   timeout: 15000,
   headers: {
     'Content-Type': 'application/json',
@@ -12,21 +16,30 @@ const api = axios.create({
 // Request Interceptor (JWT token injection)
 api.interceptors.request.use(
   (config) => {
-    const saved = localStorage.getItem('ciphervault_user');
-    if (saved) {
-      try{
-        const user = JSON.parse(saved);
-        if (user.token) {
-          config.headers.Authorization = `Bearer ${user.token}`;
-        }
-      } catch(err){
-        console.error('Invalid token cache',err);
-      }
+    const token = localStorage.getItem('ciphervault_token');
+    if (token) {
+      config.headers.Authorization = `Bearer ${token}`;
     }
     return config;
   },
   (error) => Promise.reject(error)
 );
+
+export function authenticatedFetch(path, options = {}) {
+  const url = /^https?:\/\//i.test(path)
+    ? path
+    : `${API_BASE_URL}/${path.replace(/^\/+/, '')}`;
+  const headers = new Headers(options.headers);
+  const token = typeof window !== 'undefined'
+    ? window.localStorage.getItem('ciphervault_token')
+    : null;
+
+  if (token) {
+    headers.set('Authorization', `Bearer ${token}`);
+  }
+
+  return fetch(url, { ...options, headers });
+}
 
 // Mock Services for local development if FastAPI is not connected
 export const mockServices = {

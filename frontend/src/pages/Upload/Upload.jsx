@@ -14,6 +14,7 @@ import {
   bufferToBase64,
   computeDigest,
 } from '../../services/crypto_service';
+import { authenticatedFetch } from '../../services/api';
 
 export const Upload = () => {
   const { addFile } = useFiles();
@@ -94,7 +95,7 @@ export const Upload = () => {
         formData.append('encryption_iv',ivB64)
 
         // 3. Send to FastAPI Backend
-        const response = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/files/upload`, {
+        const response = await authenticatedFetch('/files/upload', {
           method: 'POST',
           body: formData,
           // Note: Browser automatically sets multipart/form-data header
@@ -121,12 +122,13 @@ export const Upload = () => {
         addFile({
           id: backendData.id,
           name: originalName,
-          size: originalSize,
+          size: backendData.size,
           type: originalType.split('/')[1] || 'bin',
-          uploadDate: new Date().toISOString().split('T')[0],
+          uploadDate: new Date(backendData.created_at).toISOString().split('T')[0],
           algorithm: 'AES-256-GCM',
-          hash: digest,
-          cloudProvider: 'AWS-S3 (Encrypted)',
+          hash: backendData.checksum,
+          cloudProvider: 'MinIO',
+          owner: 'ME',
           sharedWith: [], // <--- ADD THIS LINE
           status: 'Encrypted',
         });

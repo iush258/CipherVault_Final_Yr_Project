@@ -17,14 +17,14 @@ def get_current_user(token: str = Depends(oauth2_scheme) , db:Session = Depends(
     )
     try:
         payload = jwt.decode(token, JWT_SECRET , algorithms=[ALGORITHM])
-        email:str = payload.get("sub")
+        email = payload.get("sub")
         if email is None:
             raise credentials_exceptions
     except JWTError:
         raise  credentials_exceptions
 
     user = db.query(User).filter(User.email == email).first()
-    if user is None:
+    if user is None or not user.is_verified:
         raise credentials_exceptions
     return user
 

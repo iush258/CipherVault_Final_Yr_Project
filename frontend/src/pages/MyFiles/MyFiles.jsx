@@ -1,6 +1,6 @@
 "use client";
 
-import React, { useState, useEffect } from "react"; // Added useEffect
+import React, { useState } from "react";
 import { useFiles } from "../../context/FileContext";
 import { DashboardLayout } from "../../layouts/DashboardLayout";
 import { Card } from "../../components/ui/Card";
@@ -26,6 +26,7 @@ import {
   base64ToBuffer,
   downloadDecryptedFile,
 } from "../../services/crypto_service";
+import { authenticatedFetch } from "../../services/api";
 
 export const MyFiles = () => {
   // 1. Get setFiles from context to update the global list
@@ -42,50 +43,6 @@ export const MyFiles = () => {
   const [showDetailDrawer, setShowDetailDrawer] = useState(false);
 
   const types = ["all", "pdf", "presentation", "database", "key"];
-
-  // ─── NEW: FETCH FILES FROM BACKEND ───────────────────────────────────────
-  const fetchRealFiles = async () => {
-    try {
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/files/`);
-      // Check if the request actually worked
-      if (!res.ok) {
-        console.error("Backend returned an error:", res.status);
-        setFiles([]); // Set to empty array so the UI doesn't crash
-        return;
-      }
-
-      const data = await res.json();
-
-      // SAFETY CHECK: Ensure data is an array before mapping
-      if (Array.isArray(data)) {
-        const mappedFiles = data.map((f) => ({
-          id: f.id,
-          name: f.filename,
-          size: f.size,
-          type: f.filename.split(".").pop() || "bin",
-          uploadDate: new Date(f.created_at || Date.now())
-            .toISOString()
-            .split("T")[0],
-          algorithm: "AES-256-GCM",
-          hash: f.checksum,
-          cloudProvider: "AWS-S3 (MinIO)",
-          status: "Encrypted",
-          sharedWith: [],
-        }));
-        setFiles(mappedFiles);
-      } else {
-        console.error("Received non-array data from backend:", data);
-        setFiles([]);
-      }
-    } catch (err) {
-      console.error("Error loading files:", err);
-      toast.error("Failed to sync with secure vault.");
-    }
-  };
-  useEffect(() => {
-    fetchRealFiles();
-  }, []);
-  // ─────────────────────────────────────────────────────────────────────────
 
   const formatSize = (bytes) => {
     if (bytes === 0) return "0 B";
@@ -136,9 +93,10 @@ export const MyFiles = () => {
 
       // 1. Fetch encrypted bytes from MinIO (via Backend)
       // Note: You might need to create a GET /files/{id}/download endpoint on backend
-      const response = await fetch(
-        `${process.env.NEXT_PUBLIC_API_URL}/files/${file.id}/download`,
-      );
+      const response = await authenticatedFetch(`/files/${file.id}/download`);
+      if (!response.ok) {
+        throw new Error("Could not retrieve this file from the vault.");
+      }
       const encryptedBuffer = await response.arrayBuffer();
 
       const { ivB64, keyB64 } = JSON.parse(vaultRaw);
@@ -167,7 +125,7 @@ export const MyFiles = () => {
 
     try {
       // 2. Call the Backend DELETE endpoint
-      const res = await fetch(`${process.env.NEXT_PUBLIC_API_URL}/files/${id}`, {
+      const res = await authenticatedFetch(`/files/${id}`, {
         method: "DELETE",
       });
 
