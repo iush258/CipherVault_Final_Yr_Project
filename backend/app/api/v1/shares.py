@@ -59,6 +59,27 @@ def decode_packet_field(value: str, field: str, expected_length: int | None = No
     return decoded
 
 
+def mark_expired_shares_revoked(
+    db: Session,
+    now: datetime | None = None,
+) -> int:
+    current_time = now or datetime.now(timezone.utc)
+    expired_count = (
+        db.query(FileShare)
+        .filter(
+            FileShare.revoked_at.is_(None),
+            FileShare.expires_at <= current_time,
+        )
+        .update(
+            {FileShare.revoked_at: current_time},
+            synchronize_session=False,
+        )
+    )
+    if expired_count:
+        db.commit()
+    return expired_count
+
+
 @router.post("/files/{file_id}/shares", status_code=201)
 def create_file_share(
     file_id: int,
@@ -66,6 +87,24 @@ def create_file_share(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    requested_expiry = payload.expires_at
+    if (
+        requested_expiry.tzinfo is None
+        or requested_expiry.utcoffset() is None
+    ):
+        raise HTTPException(
+            status_code=422,
+            detail="Expiry must include a timezone",
+        )
+
+    expires_at = requested_expiry.astimezone(timezone.utc)
+    now = datetime.now(timezone.utc)
+    if expires_at <= now:
+        raise HTTPException(
+            status_code=422,
+            detail="Expiry must be in the future",
+        )
+
     file_record = (
         db.query(File)
         .filter(
@@ -95,8 +134,12 @@ def create_file_share(
     ephemeral_public_key = decode_packet_field(
         payload.ephemeral_public_key, "ephemeral public key"
     )
-    wrapping_salt = decode_packet_field(payload.wrapping_salt, "wrapping salt", 32)
-    wrapping_iv = decode_packet_field(payload.wrapping_iv, "wrapping IV", 12)
+    wrapping_salt = decode_packet_field(
+        payload.wrapping_salt, "wrapping salt", 32
+    )
+    wrapping_iv = decode_packet_field(
+        payload.wrapping_iv, "wrapping IV", 12
+    )
 
     if not ephemeral_public_key or len(ephemeral_public_key) > 512:
         raise HTTPException(status_code=400, detail="Invalid ephemeral public key")
@@ -110,8 +153,15 @@ def create_file_share(
         .first()
     )
 
-    if share is not None and share.revoked_at is None:
-        raise HTTPException(status_code=409, detail="File is already shared with recipient")
+    if (
+        share is not None
+        and share.revoked_at is None
+        and share.expires_at > now
+    ):
+        raise HTTPException(
+            status_code=409,
+            detail="File is already shared with recipient",
+        )
 
     if share is None:
         share = FileShare(
@@ -119,6 +169,7 @@ def create_file_share(
             owner_id=current_user.id,
             recipient_id=recipient.id,
             permission=payload.permission,
+            expires_at=expires_at,
             wrapped_file_key=wrapped_key,
             ephemeral_public_key=ephemeral_public_key,
             wrapping_salt=wrapping_salt,
@@ -128,6 +179,7 @@ def create_file_share(
     else:
         share.owner_id = current_user.id
         share.permission = payload.permission
+        share.expires_at = expires_at
         share.wrapped_file_key = wrapped_key
         share.ephemeral_public_key = ephemeral_public_key
         share.wrapping_salt = wrapping_salt
@@ -143,6 +195,7 @@ def create_file_share(
         "recipient_id": share.recipient_id,
         "permission": share.permission,
         "created_at": share.created_at,
+        "expires_at": share.expires_at,
     }
 
 
@@ -151,6 +204,8 @@ def list_outgoing_shares(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    now = datetime.now(timezone.utc)
+    mark_expired_shares_revoked(db, now)
     rows = (
         db.query(FileShare , File , User)
         .join(File, FileShare.file_id == File.id)
@@ -158,6 +213,7 @@ def list_outgoing_shares(
         .filter(
             FileShare.owner_id == current_user.id,
             FileShare.revoked_at.is_(None),
+            FileShare.expires_at > now,
             File.is_deleted.is_(False),
         )
         .all()
@@ -171,7 +227,8 @@ def list_outgoing_shares(
             "recipient_id": recipient.id,
             "recipient_email": recipient.email,
             "permission": share.permission,
-            "created_at": share.created_at
+            "created_at": share.created_at,
+            "expires_at": share.expires_at,
         }
         for share , file , recipient in rows
     ]
@@ -183,6 +240,8 @@ def list_incoming_shares(
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
+    now = datetime.now(timezone.utc)
+    mark_expired_shares_revoked(db, now)
     rows = (
         db.query(FileShare, File, User)
         .join(File, FileShare.file_id == File.id)
@@ -190,6 +249,7 @@ def list_incoming_shares(
         .filter(
             FileShare.recipient_id == current_user.id,
             FileShare.revoked_at.is_(None),
+            FileShare.expires_at > now,
             File.is_deleted.is_(False),
         )
         .all()
@@ -203,6 +263,7 @@ def list_incoming_shares(
             "owner_email": owner.email,
             "permission": share.permission,
             "created_at": share.created_at,
+            "expires_at": share.expires_at,
         }
         for share, file, owner in rows
     ]
@@ -225,6 +286,19 @@ def get_active_share(
         .first()
     )
     if row is None:
+        raise HTTPException(status_code=404, detail="Share not found")
+
+    share, _ = row
+    now = datetime.now(timezone.utc)
+    expires_at = share.expires_at
+    if expires_at.tzinfo is None or expires_at.utcoffset() is None:
+        expires_at = expires_at.replace(tzinfo=timezone.utc)
+    else:
+        expires_at = expires_at.astimezone(timezone.utc)
+
+    if expires_at <= now:
+        share.revoked_at = now
+        db.commit()
         raise HTTPException(status_code=404, detail="Share not found")
 
     return row

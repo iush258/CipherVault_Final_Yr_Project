@@ -1,19 +1,60 @@
+import asyncio
+import logging
 import os
+from contextlib import asynccontextmanager, suppress
+
 from dotenv import load_dotenv
 
 load_dotenv()
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.auth import router as auth_router
 from app.api.v1.file import router as file_router
 from app.api.v1.folder import router as folder_router
-from app.api.v1.shares import router as shares_router
+from app.api.v1.shares import (
+    mark_expired_shares_revoked,
+    router as shares_router,
+)
+from app.database.session import SessionLocal
+
+logger = logging.getLogger(__name__)
+
+
+def cleanup_expired_shares_once() -> None:
+    db = SessionLocal()
+    try:
+        mark_expired_shares_revoked(db)
+    except SQLAlchemyError:
+        db.rollback()
+        logger.exception("Could not mark expired file shares revoked")
+    finally:
+        db.close()
+
+
+async def cleanup_expired_shares_periodically() -> None:
+    while True:
+        await asyncio.to_thread(cleanup_expired_shares_once)
+        await asyncio.sleep(60)
+
+
+@asynccontextmanager
+async def lifespan(_: FastAPI):
+    cleanup_task = asyncio.create_task(cleanup_expired_shares_periodically())
+    try:
+        yield
+    finally:
+        cleanup_task.cancel()
+        with suppress(asyncio.CancelledError):
+            await cleanup_task
+
 
 app = FastAPI(
     title="CipherVault API",
-    version="1.0.0"
+    version="1.0.0",
+    lifespan=lifespan,
 )
 origins=os.getenv("ALLOWED_ORIGINS","http://localhost:3000").split(",")
 
