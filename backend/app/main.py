@@ -9,6 +9,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from app.api.v1.auth import router as auth_router
 from app.api.v1.file import router as file_router
 from app.api.v1.folder import router as folder_router
+from app.api.v1.shares import router as shares_router
 
 app = FastAPI(
     title="CipherVault API",
@@ -26,6 +27,7 @@ app.add_middleware(
 app.include_router(file_router)
 app.include_router(folder_router)
 app.include_router(auth_router)
+app.include_router(shares_router)
 
 @app.get('/')
 def home():

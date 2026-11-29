@@ -18,6 +18,7 @@ import {
   X,
   Lock,
   Database,
+  Share2,
 } from "lucide-react";
 import toast from "react-hot-toast";
 import {
@@ -25,8 +26,14 @@ import {
   importKeyFromBase64,
   base64ToBuffer,
   downloadDecryptedFile,
+  wrapFileKeyForRecipient,
 } from "../../services/crypto_service";
 import { authenticatedFetch } from "../../services/api";
+
+const getLocalDateTimeValue = (date) => {
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60000);
+  return localDate.toISOString().slice(0, 16);
+};
 
 export const MyFiles = () => {
   // 1. Get setFiles from context to update the global list
@@ -41,6 +48,12 @@ export const MyFiles = () => {
   const [showRenameModal, setShowRenameModal] = useState(false);
   const [newName, setNewName] = useState("");
   const [showDetailDrawer, setShowDetailDrawer] = useState(false);
+  const [shareTarget, setShareTarget] = useState(null);
+  const [recipientEmail, setRecipientEmail] = useState("");
+  const [sharePermission, setSharePermission] = useState("download");
+  const [shareExpiresAt, setShareExpiresAt] = useState("");
+  const [isSharing, setIsSharing] = useState(false);
+  const [showShareModal, setShowShareModal] = useState(false);
 
   const types = ["all", "pdf", "presentation", "database", "key"];
 
@@ -159,6 +172,130 @@ export const MyFiles = () => {
     }
   };
 
+  const openShareModal = (file) => {
+    setShareTarget(file);
+    setRecipientEmail("");
+    setSharePermission("download");
+    setShareExpiresAt("");
+    setShowShareModal(true);
+  };
+
+  const handleCreateShare = async (event) => {
+    event.preventDefault();
+    if (
+      !shareTarget ||
+      !recipientEmail.trim() ||
+      !shareExpiresAt ||
+      isSharing
+    ) return;
+
+    setIsSharing(true);
+    try {
+      const expiryDate = new Date(shareExpiresAt);
+      if (
+        Number.isNaN(expiryDate.getTime()) ||
+        expiryDate.getTime() <= Date.now()
+      ) {
+        throw new Error("Choose an expiry date and time in the future.");
+      }
+
+      const vaultRaw = sessionStorage.getItem(`key_${shareTarget.id}`);
+      if (!vaultRaw) {
+        throw new Error(
+          "This file's key is not available in this browser session. Upload or unlock the file key before sharing.",
+        );
+      }
+
+      const { keyB64 } = JSON.parse(vaultRaw);
+      if (!keyB64) {
+        throw new Error("The saved file-key entry is invalid.");
+      }
+
+      const lookupResponse = await authenticatedFetch(
+        `/shares/recipient-key?email=${encodeURIComponent(recipientEmail.trim())}`,
+      );
+      const recipient = await lookupResponse.json();
+      if (!lookupResponse.ok) {
+        throw new Error(
+          typeof recipient.detail === "string"
+            ? recipient.detail
+            : "Could not find a verified recipient.",
+        );
+      }
+
+      const packet = await wrapFileKeyForRecipient(
+        keyB64,
+        recipient.public_key,
+        shareTarget.id,
+        recipient.recipient_id,
+      );
+
+      const response = await authenticatedFetch(
+        `/files/${shareTarget.id}/shares`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            recipient_id: recipient.recipient_id,
+            permission: sharePermission,
+            expires_at: expiryDate.toISOString(),
+            ...packet,
+          }),
+        },
+      );
+      const result = await response.json();
+      if (!response.ok) {
+        throw new Error(
+          typeof result.detail === "string"
+            ? result.detail
+            : "Could not create the share.",
+        );
+      }
+
+      const confirmedExpiry = Date.parse(result.expires_at);
+      if (
+        !Number.isFinite(confirmedExpiry) ||
+        Math.abs(confirmedExpiry - expiryDate.getTime()) > 1000
+      ) {
+        if (!result.id) {
+          throw new Error(
+            "The backend did not confirm the share expiry. No expiry was verified; check the share before relying on it.",
+          );
+        }
+
+        let revokeResponse;
+        try {
+          revokeResponse = await authenticatedFetch(`/shares/${result.id}`, {
+            method: "DELETE",
+          });
+        } catch (revokeError) {
+          throw new Error(
+            `The backend did not confirm the expiry and automatic revocation failed. Revoke share ${result.id} manually. ${revokeError.message}`,
+          );
+        }
+
+        if (!revokeResponse.ok) {
+          throw new Error(
+            `The backend did not confirm the expiry and automatic revocation failed. Revoke share ${result.id} manually.`,
+          );
+        }
+        throw new Error(
+          "This backend does not yet support expiring shares. The share was automatically revoked; update the backend before trying again.",
+        );
+      }
+
+      toast.success(`Shared ${shareTarget.name} with ${recipientEmail.trim()}.`);
+      setShowShareModal(false);
+      setShareTarget(null);
+      setRecipientEmail("");
+      setShareExpiresAt("");
+    } catch (error) {
+      toast.error(error.message || "Could not create the share.");
+    } finally {
+      setIsSharing(false);
+    }
+  };
+
   const openDetails = (file) => {
     setActiveFile(file);
     setShowDetailDrawer(true);
@@ -271,6 +408,13 @@ export const MyFiles = () => {
                       <Edit3 className="w-3.5 h-3.5" />
                     </button>
                     <button
+                      onClick={() => openShareModal(file)}
+                      className="p-1 rounded hover:bg-blue-500/10 text-slate-400 hover:text-blue-500"
+                      title="Share file"
+                    >
+                      <Share2 className="w-3.5 h-3.5" />
+                    </button>
+                    <button
                       onClick={() => handleDelete(file.id)}
                       className="p-1 rounded hover:bg-red-500/10 text-slate-400 hover:text-red-500"
                       title="Delete"
@@ -364,6 +508,13 @@ export const MyFiles = () => {
                             <Edit3 className="w-4 h-4" />
                           </button>
                           <button
+                            onClick={() => openShareModal(file)}
+                            className="p-1 rounded text-slate-400 hover:bg-blue-500/10 hover:text-blue-500"
+                            title="Share file"
+                          >
+                            <Share2 className="w-4 h-4" />
+                          </button>
+                          <button
                             onClick={() => handleDownload(file)}
                             className="p-1 rounded text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-950/40"
                             title="Decrypt Download"
@@ -385,6 +536,72 @@ export const MyFiles = () => {
               </table>
             </div>
           </Card>
+        )}
+
+        {showShareModal && shareTarget && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-xs">
+            <Card className="w-full max-w-sm space-y-4">
+              <div>
+                <h3 className="text-sm font-bold text-slate-800 dark:text-slate-100">
+                  Share encrypted file
+                </h3>
+                <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+                  The file key is wrapped for the recipient in your browser.
+                </p>
+              </div>
+              <form onSubmit={handleCreateShare} className="space-y-4">
+                <Input
+                  label="Verified recipient email"
+                  type="email"
+                  value={recipientEmail}
+                  onChange={(event) => setRecipientEmail(event.target.value)}
+                  placeholder="recipient@example.com"
+                  required
+                />
+                <Input
+                  label="Access expires (your local time)"
+                  type="datetime-local"
+                  value={shareExpiresAt}
+                  min={getLocalDateTimeValue(new Date())}
+                  onChange={(event) => setShareExpiresAt(event.target.value)}
+                  required
+                />
+                <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                  The selected time is converted to UTC when saved. Expiry is
+                  required; there is no never-expire option.
+                </p>
+                <label className="flex flex-col gap-1.5 text-xs font-semibold text-slate-600 dark:text-slate-400">
+                  Permission
+                  <select
+                    value={sharePermission}
+                    onChange={(event) => setSharePermission(event.target.value)}
+                    className="w-full rounded-lg border border-slate-200 bg-white px-3.5 py-2 text-sm text-slate-900 outline-none focus:border-blue-500 dark:border-slate-800 dark:bg-slate-900/50 dark:text-slate-100"
+                  >
+                    <option value="view">Preview only</option>
+                    <option value="download">Preview and download</option>
+                  </select>
+                </label>
+                <div className="rounded-lg border border-slate-200 dark:border-slate-800 p-3 text-xs text-slate-500 dark:text-slate-400">
+                  Preview permission hides the download control; it cannot
+                  prevent recipients from saving content they can view.
+                </div>
+                <div className="flex gap-2 justify-end">
+                  <Button
+                    type="button"
+                    size="sm"
+                    variant="outline"
+                    disabled={isSharing}
+                    onClick={() => setShowShareModal(false)}
+                  >
+                    Cancel
+                  </Button>
+                  <Button type="submit" size="sm" disabled={isSharing}>
+                    {isSharing ? "Sharing..." : "Share"}
+                  </Button>
+                </div>
+              </form>
+            </Card>
+          </div>
         )}
 
         {/* Rename Modal */}

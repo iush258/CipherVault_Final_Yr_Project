@@ -99,6 +99,151 @@ export async function importKeyFromBase64(base64) {
   );
 }
 
+
+function shareKeyContext(fileId, recipientId){
+  const label = `CipherVault:file-share:v1:${fileId}:${recipientId}`;
+  const encoder = new TextEncoder();
+return {
+  hkdfInfo: encoder.encode(`${label}:hkdf`),
+  additionalData: encoder.encode(`${label}:aad`),
+};
+}
+
+
+export async function wrapFileKeyForRecipient(
+  fileKeyB64,
+  recipientPublicKeyB64,
+  fileId,
+  recipientId
+){
+  const recipientPublicKey = await crypto.subtle.importKey('spki',
+    base64ToBuffer(recipientPublicKeyB64),
+    {name: 'ECDH' , namedCurve:'P-256'},
+    false,
+    [],
+  );
+
+  const ephemeralKeyPair = await crypto.subtle.generateKey(
+    {name:'ECDH' , namedCurve: 'P-256'},
+    true,['deriveBits'],
+  );
+
+  const sharedSecret = await crypto.subtle.deriveBits(
+    {name:'ECDH', public: recipientPublicKey },
+    ephemeralKeyPair.privateKey,
+    256
+  );
+
+
+  const hkdfMaterial = await crypto.subtle.importKey(
+    'raw',
+    sharedSecret,
+    'HKDF',
+    false,
+    ['deriveKey'],
+  );
+
+  const salt = crypto.getRandomValues(new Uint8Array(32));
+  const iv = crypto.getRandomValues(new Uint8Array(12));
+  const { hkdfInfo, additionalData } = shareKeyContext(fileId, recipientId);
+
+  const wrappingKey = await crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt,
+      info: hkdfInfo,
+    },
+    hkdfMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['encrypt'],
+  );
+
+  const rawFileKey = base64ToBuffer(fileKeyB64);
+  if (rawFileKey.byteLength !== 32) {
+    throw new Error('Expected a 256-bit file key.');
+  }
+
+  const wrappedKey = await crypto.subtle.encrypt(
+    { name: 'AES-GCM', iv, additionalData, tagLength: 128 },
+    wrappingKey,
+    rawFileKey,
+  );
+
+  const ephemeralPublicKey = await crypto.subtle.exportKey(
+    'spki',
+    ephemeralKeyPair.publicKey,
+  );
+
+  return {
+    wrapped_file_key: bufferToBase64(wrappedKey),
+    ephemeral_public_key: bufferToBase64(ephemeralPublicKey),
+    wrapping_salt: bufferToBase64(salt.buffer),
+    wrapping_iv: bufferToBase64(iv.buffer),
+  };
+}
+
+export async function unwrapSharedFileKey(
+  packet,
+  recipientPrivateKey,
+  fileId,
+  recipientId,
+) {
+  const ephemeralPublicKey = await crypto.subtle.importKey(
+    'spki',
+    base64ToBuffer(packet.ephemeral_public_key),
+    { name: 'ECDH', namedCurve: 'P-256' },
+    false,
+    [],
+  );
+
+  const sharedSecret = await crypto.subtle.deriveBits(
+    { name: 'ECDH', public: ephemeralPublicKey },
+    recipientPrivateKey,
+    256,
+  );
+
+  const hkdfMaterial = await crypto.subtle.importKey(
+    'raw',
+    sharedSecret,
+    'HKDF',
+    false,
+    ['deriveKey'],
+  );
+
+  const salt = new Uint8Array(base64ToBuffer(packet.wrapping_salt));
+  const iv = new Uint8Array(base64ToBuffer(packet.wrapping_iv));
+  const { hkdfInfo, additionalData } = shareKeyContext(fileId, recipientId);
+
+  const wrappingKey = await crypto.subtle.deriveKey(
+    {
+      name: 'HKDF',
+      hash: 'SHA-256',
+      salt,
+      info: hkdfInfo,
+    },
+    hkdfMaterial,
+    { name: 'AES-GCM', length: 256 },
+    false,
+    ['decrypt'],
+  );
+
+  const rawFileKey = await crypto.subtle.decrypt(
+    { name: 'AES-GCM', iv, additionalData, tagLength: 128 },
+    wrappingKey,
+    base64ToBuffer(packet.wrapped_file_key),
+  );
+
+  return crypto.subtle.importKey(
+    'raw',
+    rawFileKey,
+    { name: 'AES-GCM', length: 256 },
+    true,
+    ['encrypt', 'decrypt'],
+  );
+}
+
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
 /**
@@ -154,7 +299,7 @@ export function downloadDecryptedFile(buffer, fileName, mimeType = 'application/
   a.href = url;
   a.download = fileName;
   a.click();
-  URL.revokeObjectURL(url);
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
 

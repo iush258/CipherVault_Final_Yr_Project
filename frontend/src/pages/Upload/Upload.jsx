@@ -86,6 +86,10 @@ export const Upload = () => {
         const formData = new FormData();
         // We send the encrypted blob but keep the original filename for the DB record
         formData.append('file', encryptedBlob, originalName);
+        formData.append(
+          'original_mime_type',
+          originalType || 'application/octet-stream',
+        );
 
          // 4. Store the Encryption Key LOCALLY (Crucial for Zero-Knowledge)
         // The server has the file, but ONLY the user has this key in sessionStorage

@@ -62,7 +62,14 @@ async def upload_file(
     encryption_iv:str = Form(...),
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
+    original_mime_type: str = Form("application/octet-stream", max_length=100),
 ):
+    if not file.filename:
+        raise HTTPException(
+            status_code=400,
+            detail="Uploaded file must have a filename",
+        )
+
     file_data = await file.read()
 
     iv_bytes=base64.b64decode(encryption_iv)
@@ -83,10 +90,11 @@ async def upload_file(
         db=db,
         file_data=file_data,
         filename=file.filename,
-        content_type=file.content_type,
         folder_id=effective_folder_id,
-        owner_id=current_user.id,
+        owner_id=str(current_user.id),
         encryption_iv=iv_bytes,
+        original_mime_type=original_mime_type,
+
     )
 
     if isinstance(uploaded, dict) and not uploaded.get("success", True):

@@ -121,6 +121,41 @@ export const AuthProvider = ({ children }) => {
     }
   };
 
+  const unlockKeys = async (password) => {
+    if (!user) {
+      throw new Error('You must be signed in to unlock your private key.');
+    }
+
+    const { masterKey } = await deriveKeyAndHash(
+      password,
+      user.salt,
+      user.email,
+    );
+    const encryptedPrivateBits = Uint8Array.from(
+      atob(user.encrypted_private_key),
+      (character) => character.charCodeAt(0),
+    );
+    const iv = Uint8Array.from(
+      atob(user.private_key_iv),
+      (character) => character.charCodeAt(0),
+    );
+    const decryptedPrivateBits = await window.crypto.subtle.decrypt(
+      { name: 'AES-GCM', iv },
+      masterKey,
+      encryptedPrivateBits,
+    );
+    const privateKey = await window.crypto.subtle.importKey(
+      'pkcs8',
+      decryptedPrivateBits,
+      { name: 'ECDH', namedCurve: 'P-256' },
+      true,
+      ['deriveKey', 'deriveBits'],
+    );
+
+    setKeys({ publicKey: user.public_key, privateKey });
+    return privateKey;
+  };
+
   const register = async (name, email, password) => {
     setLoading(true);
 
@@ -187,6 +222,7 @@ export const AuthProvider = ({ children }) => {
         loading,
         securityScore,
         login,
+        unlockKeys,
         register,
         logout,
         updateProfile,

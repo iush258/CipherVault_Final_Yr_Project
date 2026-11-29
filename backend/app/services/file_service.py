@@ -1,3 +1,5 @@
+from mimetypes import guess_type
+
 from sqlalchemy.orm import Session
 
 from app.models.file import File
@@ -31,7 +33,7 @@ class FileService:
         db: Session,
         file_data: bytes,
         filename: str,
-        content_type: str,
+        original_mime_type: str,
         folder_id: int,
         owner_id: str,
         encryption_iv:bytes,
@@ -43,11 +45,19 @@ class FileService:
                 "error": "Folder not found",
             }
 
+        mime_type = (original_mime_type or "").split(";", 1)[0].strip().lower()
+        if (
+            not mime_type
+            or "/" not in mime_type
+            or mime_type == "application/octet-stream"
+        ):
+            mime_type = guess_type(filename)[0] or "application/octet-stream"
+
         # Upload to MinIO
         result = StorageService.upload_file(
             file_data=file_data,
             filename=filename,
-            content_type=content_type,
+            content_type="application/octet-stream",
         )
 
         if not result["success"]:
@@ -60,7 +70,7 @@ class FileService:
             original_filename=filename,
             object_key=result["object_key"],
             bucket_name=result["bucket"],
-            mime_type=content_type,
+            mime_type=mime_type,
             size=len(file_data),
             checksum=checksum,
             encryption_iv=encryption_iv,
