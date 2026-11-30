@@ -1,8 +1,9 @@
 import uuid
 import secrets
 from datetime import datetime , timedelta, timezone
-from fastapi import APIRouter , Depends , HTTPException , status
+from fastapi import APIRouter , Depends , HTTPException , status , Request
 from sqlalchemy.orm import Session
+
 
 from app.database.session import get_db
 from app.models.user import User
@@ -10,7 +11,7 @@ from app.schemas.user_schema import UserRegister , UserLogin, UserResponse , Tok
 from app.core.security import hash_client_hash , verify_client_hash , create_access_token
 from app.api.v1.deps import get_current_user
 from app.core.email_service import send_otp_email
-
+from app.services.ids_services import record_ids_event
 
 
 RESEND_COOLDOWN = timedelta(minutes=1)
@@ -143,9 +144,27 @@ def resend_otp(payload : ResendOtpRequest, db:Session = Depends(get_db)):
 # login Route
 
 @router.post("/login", response_model=Token)
-def login_user(payload: UserLogin, db:Session = Depends(get_db)):
+
+def login_user(payload: UserLogin, 
+               request: Request,
+               db:Session = Depends(get_db)):
+    
     user = db.query(User).filter(User.email== payload.email).first()
-    if not user or not verify_client_hash(user.hashed_auth_hash,payload.auth_hash):
+
+
+    if not user or not verify_client_hash(user.hashed_auth_hash,
+                                          payload.auth_hash,
+                                          ):
+        record_ids_event(
+            db,
+            event_type="failed_login",
+            severity='medium',
+            source_ip=request.client.host if request.client else None,
+            path=request.url.path,
+            method=request.method,
+            details=" Login rejectd because credentials were invalid",
+            attempted_email=str(payload.email),
+        )
         raise HTTPException(status_code=401 , detail="Invalid Credentials")
 
     if not user.is_verified:

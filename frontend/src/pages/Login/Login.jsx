@@ -33,8 +33,9 @@ export const Login = () => {
       await login(data.email, data.password);
       toast.success('Zero-Knowledge Session established. Asymmetric keys loaded.');
       router.push('/dashboard');
-    } catch {
-      toast.error('Authentication check failed. Invalid credentials.');
+    } catch (error) {
+      console.error('Sign-in failed:', error);
+      toast.error(error.message || 'Sign-in failed.');
     }
   };
 

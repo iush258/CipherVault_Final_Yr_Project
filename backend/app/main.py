@@ -14,10 +14,10 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.api.v1.auth import router as auth_router
 from app.api.v1.file import router as file_router
 from app.api.v1.folder import router as folder_router
-from app.api.v1.shares import (
-    mark_expired_shares_revoked,
-    router as shares_router,
+from app.api.v1.shares import (mark_expired_shares_revoked,
+                               router as shares_router,
 )
+from app.api.v1.honeypot import router as honeypot_router
 from app.database.session import SessionLocal
 
 logger = logging.getLogger(__name__)
@@ -69,6 +69,7 @@ app.include_router(file_router)
 app.include_router(folder_router)
 app.include_router(auth_router)
 app.include_router(shares_router)
+app.include_router(honeypot_router)
 
 @app.get('/')
 def home():

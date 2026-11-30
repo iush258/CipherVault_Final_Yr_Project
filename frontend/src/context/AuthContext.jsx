@@ -60,7 +60,10 @@ export const AuthProvider = ({ children }) => {
       saltUrl.searchParams.set('email', email);
       const saltResponse = await fetch(saltUrl);
       if (!saltResponse.ok) {
-        throw new Error('Could not retrieve account credentials.');
+        const result = await saltResponse.json().catch(() => ({}));
+        throw new Error(
+          result.detail || `Could not retrieve account credentials (${saltResponse.status}).`,
+        );
       }
       const { salt } = await saltResponse.json();
       const { masterKey, authHash } = await deriveKeyAndHash(password, salt, email);
@@ -71,7 +74,10 @@ export const AuthProvider = ({ children }) => {
         body: JSON.stringify({ email, auth_hash: authHash }),
       });
       if (!loginResponse.ok) {
-        throw new Error('Incorrect credentials or email not verified.');
+        const result = await loginResponse.json().catch(() => ({}));
+        throw new Error(
+          result.detail || `Sign-in was rejected (${loginResponse.status}).`,
+        );
       }
       const { access_token: accessToken } = await loginResponse.json();
 
@@ -79,7 +85,10 @@ export const AuthProvider = ({ children }) => {
         headers: { Authorization: `Bearer ${accessToken}` },
       });
       if (!profileResponse.ok) {
-        throw new Error('Could not load the authenticated profile.');
+        const result = await profileResponse.json().catch(() => ({}));
+        throw new Error(
+          result.detail || `Could not load the authenticated profile (${profileResponse.status}).`,
+        );
       }
       const profile = await profileResponse.json();
       if (!profile.is_verified) {
@@ -94,18 +103,25 @@ export const AuthProvider = ({ children }) => {
         atob(profile.private_key_iv),
         (character) => character.charCodeAt(0),
       );
-      const decryptedPrivateBits = await window.crypto.subtle.decrypt(
-        { name: 'AES-GCM', iv },
-        masterKey,
-        encryptedPrivateBits,
-      );
-      const privateKey = await window.crypto.subtle.importKey(
-        'pkcs8',
-        decryptedPrivateBits,
-        { name: 'ECDH', namedCurve: 'P-256' },
-        true,
-        ['deriveKey', 'deriveBits'],
-      );
+      let privateKey;
+      try {
+        const decryptedPrivateBits = await window.crypto.subtle.decrypt(
+          { name: 'AES-GCM', iv },
+          masterKey,
+          encryptedPrivateBits,
+        );
+        privateKey = await window.crypto.subtle.importKey(
+          'pkcs8',
+          decryptedPrivateBits,
+          { name: 'ECDH', namedCurve: 'P-256' },
+          true,
+          ['deriveKey', 'deriveBits'],
+        );
+      } catch {
+        throw new Error(
+          'The server accepted the sign-in, but this password could not decrypt the saved private key. The account key data may not match this password.',
+        );
+      }
 
       localStorage.setItem('ciphervault_token', accessToken);
       setKeys({ publicKey: profile.public_key, privateKey });
