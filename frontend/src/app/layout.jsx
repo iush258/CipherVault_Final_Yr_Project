@@ -6,6 +6,12 @@ export const metadata = {
   description: 'Secure cloud storage with AES-256-GCM client-side encryption and ECC key management.',
 };
 
+export const viewport = {
+  width: 'device-width',
+  initialScale: 1,
+  viewportFit: 'cover',
+};
+
 export default function RootLayout({ children }) {
   return (
     <html lang="en" suppressHydrationWarning data-scroll-behavior="smooth">

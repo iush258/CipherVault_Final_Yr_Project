@@ -171,5 +171,8 @@ class FileService:
             "data": result["data"],
             "filename": db_file.original_filename,
             "content_type": db_file.mime_type,
+            "file_id": db_file.id,
+            "checksum": db_file.checksum,
+
         }
             

@@ -1,7 +1,18 @@
+import os
 import unittest
 from unittest.mock import MagicMock, patch
 
-from app.services.file_service import FileService
+from minio import Minio
+
+# Importing the storage module checks the bucket at module load time. Keep the
+# unit test isolated from a live MinIO service.
+os.environ.setdefault(
+    "JWT_SECRET_KEY",
+    "unit-test-only-jwt-secret-not-for-production-0123456789",
+)
+with patch.object(Minio, "bucket_exists", return_value=True):
+    from app.services.file_service import FileService
+
 from app.repositories.file_repository import FileRepository
 from app.repositories.folder_repository import FolderRepository
 from app.services.hash_service import HashService

@@ -6,10 +6,10 @@ import { motion } from 'framer-motion';
 
 export const AuthLayout = ({ children }) => {
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#070b13] flex flex-col lg:flex-row">
+    <div className="min-h-dvh bg-slate-50 dark:bg-[#070b13] flex flex-col lg:flex-row">
 
       {/* Branding Panel */}
-      <div className="lg:w-1/2 bg-slate-900 dark:bg-[#080d1a] text-white flex flex-col justify-between p-8 sm:p-12 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
+      <div className="lg:w-1/2 bg-slate-900 dark:bg-[#080d1a] text-white flex flex-col justify-between p-5 sm:p-8 lg:p-12 relative overflow-hidden border-b lg:border-b-0 lg:border-r border-slate-800">
         <div className="absolute inset-0 cyber-grid opacity-30 pointer-events-none"></div>
         <div className="absolute top-1/4 left-1/4 w-96 h-96 bg-blue-500/10 rounded-full blur-3xl animate-pulse pointer-events-none"></div>
         <div className="absolute bottom-1/4 right-1/4 w-96 h-96 bg-sky-500/5 rounded-full blur-3xl animate-pulse pointer-events-none"></div>
@@ -23,7 +23,7 @@ export const AuthLayout = ({ children }) => {
           </span>
         </div>
 
-        <div className="my-auto py-12 max-w-md relative z-10 space-y-6">
+        <div className="hidden lg:block my-auto py-12 max-w-md relative z-10 space-y-6">
           <motion.div
             initial={{ opacity: 0, y: 15 }}
             animate={{ opacity: 1, y: 0 }}
@@ -63,7 +63,7 @@ export const AuthLayout = ({ children }) => {
           </div>
         </div>
 
-        <div className="text-xs text-slate-500 z-10 flex items-center gap-1.5 justify-between">
+        <div className="hidden sm:flex text-xs text-slate-500 z-10 items-center gap-1.5 justify-between">
           <span>© 2026 CipherVault Inc.</span>
           <div className="flex gap-4">
             <a href="#" className="hover:underline">Privacy Policy</a>
@@ -75,7 +75,7 @@ export const AuthLayout = ({ children }) => {
       </div>
 
       {/* Form Panel */}
-      <div className="lg:w-1/2 flex items-center justify-center p-8 sm:p-12">
+      <div className="lg:w-1/2 flex flex-1 items-center justify-center p-4 sm:p-8 lg:p-12">
         <motion.div
           initial={{ opacity: 0, y: 20 }}
           animate={{ opacity: 1, y: 0 }}

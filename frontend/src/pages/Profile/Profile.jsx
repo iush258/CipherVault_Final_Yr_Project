@@ -5,22 +5,20 @@ import { useAuth } from '../../context/AuthContext';
 import { DashboardLayout } from '../../layouts/DashboardLayout';
 import { Card } from '../../components/ui/Card';
 import { Badge } from '../../components/ui/Badge';
-import { Button } from '../../components/ui/Button';
 import { 
-  User, 
   Key, 
-  HardDrive, 
   ShieldCheck, 
   Copy, 
-  DownloadCloud, 
   History
 } from 'lucide-react';
 import toast from 'react-hot-toast';
 
 export const Profile = () => {
-  const { user, keys, securityScore } = useAuth();
+  const { user } = useAuth();
+  const publicKey = user?.public_key || user?.publicKey;
 
   const handleCopyKey = (keyString) => {
+    if (!keyString) return;
     navigator.clipboard.writeText(keyString);
     toast.success('ECC Public Key copied to clipboard.');
   };
@@ -42,11 +40,6 @@ export const Profile = () => {
           {/* Profile Card Summary */}
           <Card className="flex flex-col items-center justify-between text-center p-6 space-y-4">
             <div className="space-y-3">
-              <img 
-                src={user?.avatarUrl} 
-                alt={user?.name} 
-                className="w-24 h-24 rounded-full mx-auto object-cover ring-4 ring-blue-500/20"
-              />
               <div className="space-y-0.5">
                 <h2 className="text-base font-bold text-slate-800 dark:text-slate-100">{user?.name}</h2>
                 <p className="text-xs text-slate-500 dark:text-slate-400">{user?.email}</p>
@@ -54,11 +47,7 @@ export const Profile = () => {
               <Badge type={user?.role || 'User'} />
             </div>
 
-            <div className="w-full pt-4 border-t border-slate-100 dark:border-slate-800/80 flex justify-around text-xs">
-              <div className="space-y-1">
-                <span className="text-[10px] text-slate-400 block uppercase">Security score</span>
-                <span className="font-bold text-emerald-500">{securityScore}/100</span>
-              </div>
+            <div className="w-full pt-4 border-t border-slate-100 dark:border-slate-800/80 flex justify-center text-xs">
               <div className="space-y-1">
                 <span className="text-[10px] text-slate-400 block uppercase">Joined</span>
                 <span className="font-bold text-slate-800 dark:text-slate-200">{user?.joinedAt}</span>
@@ -78,13 +67,14 @@ export const Profile = () => {
               <div className="space-y-3.5 text-xs">
                 
                 <div className="space-y-1">
-                  <span className="text-[10px] text-slate-400 font-bold uppercase">ECC Public Key (Secp256k1)</span>
+                  <span className="text-[10px] text-slate-400 font-bold uppercase">ECC Public Key (P-256)</span>
                   <div className="flex gap-2">
                     <p className="font-mono bg-slate-50 dark:bg-slate-900 border border-slate-200/50 dark:border-slate-850 p-2 rounded text-[10px] break-all select-all flex-1 text-slate-650 dark:text-slate-400">
-                      {user?.publicKey || 'Loading keys...'}
+                      {publicKey || 'Public key unavailable'}
                     </p>
                     <button 
-                      onClick={() => handleCopyKey(user?.publicKey)}
+                      onClick={() => handleCopyKey(publicKey)}
+                      disabled={!publicKey}
                       className="p-2 rounded bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-350"
                       title="Copy Key"
                     >

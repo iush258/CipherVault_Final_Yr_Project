@@ -4,7 +4,6 @@ import React, { useState, useEffect } from 'react';
 import { usePathname } from 'next/navigation';
 import Link from 'next/link';
 import { useTheme } from '../../context/ThemeContext';
-import { useAuth } from '../../context/AuthContext';
 import {
   Bell,
   Sun,
@@ -14,12 +13,12 @@ import {
   ShieldCheck,
   ShieldAlert,
   ChevronRight,
-  Lock
+  Lock,
+  User
 } from 'lucide-react';
 
 export const Navbar = ({ toggleSidebar, onSearch }) => {
   const { isDark, toggleTheme } = useTheme();
-  const { user } = useAuth();
   const pathname = usePathname();
   const [showNotifications, setShowNotifications] = useState(false);
   const [searchValue, setSearchValue] = useState('');
@@ -58,7 +57,7 @@ export const Navbar = ({ toggleSidebar, onSearch }) => {
 
   return (
     <header
-      className={`h-16 border-b sticky top-0 z-30 flex items-center justify-between px-4 sm:px-6 transition-all duration-200 ${
+      className={`h-16 border-b sticky top-0 z-30 flex items-center justify-between gap-2 px-3 sm:px-6 transition-all duration-200 ${
         scrolled
           ? 'border-slate-200 bg-white/95 dark:border-slate-800/80 dark:bg-[#0c121e]/95 backdrop-blur-md shadow-sm'
           : 'border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0c121e]'
@@ -68,7 +67,8 @@ export const Navbar = ({ toggleSidebar, onSearch }) => {
       <div className="flex items-center gap-3">
         <button
           onClick={toggleSidebar}
-          className="p-1.5 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800/80 lg:hidden"
+          aria-label="Open navigation menu"
+          className="shrink-0 min-w-10 min-h-10 p-2 rounded-lg text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800/80 lg:hidden"
         >
           <Menu className="w-5 h-5" />
         </button>
@@ -134,7 +134,7 @@ export const Navbar = ({ toggleSidebar, onSearch }) => {
           {showNotifications && (
             <>
               <div className="fixed inset-0 z-40" onClick={() => setShowNotifications(false)}></div>
-              <div className="absolute right-0 mt-2 w-80 bg-white border border-slate-200 dark:bg-[#0f172a] dark:border-slate-800/80 rounded-xl shadow-xl z-50 overflow-hidden py-1.5">
+              <div className="absolute right-0 mt-2 w-[min(20rem,calc(100vw-1rem))] bg-white border border-slate-200 dark:bg-[#0f172a] dark:border-slate-800/80 rounded-xl shadow-xl z-50 overflow-hidden py-1.5">
                 <div className="px-4 py-2 border-b border-slate-100 dark:border-slate-800/60 flex items-center justify-between">
                   <span className="text-xs font-bold text-slate-800 dark:text-slate-200">System Logs</span>
                   <span className="text-[10px] text-blue-500 font-bold hover:underline cursor-pointer">Mark all read</span>
@@ -162,13 +162,11 @@ export const Navbar = ({ toggleSidebar, onSearch }) => {
           )}
         </div>
 
-        {/* User avatar */}
-        <Link href="/profile" className="flex items-center gap-2 border-l border-slate-200 dark:border-slate-800/80 pl-3.5">
-          <img
-            src={user?.avatarUrl}
-            alt={user?.name || 'User'}
-            className="w-8 h-8 rounded-full object-cover ring-2 ring-blue-500/20"
-          />
+        {/* Profile shortcut */}
+        <Link href="/profile" aria-label="Open profile" className="shrink-0 flex items-center gap-2 border-l border-slate-200 dark:border-slate-800/80 pl-2 sm:pl-3.5">
+          <span className="w-8 h-8 rounded-full flex items-center justify-center bg-blue-500/10 text-blue-500 ring-2 ring-blue-500/20">
+            <User className="w-4 h-4" />
+          </span>
         </Link>
       </div>
     </header>

@@ -19,6 +19,24 @@
 @layer base {
   body {
     @apply font-sans bg-slate-50 text-slate-900 antialiased transition-colors duration-200;
+    min-width: 320px;
+    width: 100%;
+    max-width: 100%;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+  }
+}
+
+/* iOS Safari zooms the page when a focused form control uses text below 16px. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
 

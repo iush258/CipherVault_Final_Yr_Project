@@ -1,8 +1,9 @@
-from fastapi import APIRouter, UploadFile, File, Depends, Form, HTTPException
+from fastapi import APIRouter, UploadFile, File, Depends, Form, HTTPException , Request
 from sqlalchemy.orm import Session
 from fastapi.responses import Response
 from typing import List
 
+from app.services.integrity_service import verify_ciphertext_checksum
 from app.database.session import get_db
 from app.models import Folder
 from app.models.user import User
@@ -148,6 +149,7 @@ async def update_file(
 @router.get("/{file_id}/download")
 def download_file(
     file_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -162,6 +164,22 @@ def download_file(
             status_code=404,
             detail=result["error"],
         )
+
+    if not verify_ciphertext_checksum(
+        db,
+        file_id=result["file_id"],
+        expected_checksum=result["checksum"],
+        ciphertext=result["data"],
+        user_id=current_user.id,
+        source_ip=request.client.host if request.client else None,
+        path=request.url.path,
+        method=request.method,
+    ):
+        raise HTTPException(
+            status_code=502,
+            detail="Stored ciphertext failed its integrity check",
+        )
+
 
     return Response(
         content=result["data"],

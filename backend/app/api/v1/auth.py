@@ -12,7 +12,7 @@ from app.core.security import hash_client_hash , verify_client_hash , create_acc
 from app.api.v1.deps import get_current_user
 from app.core.email_service import send_otp_email
 from app.services.ids_services import record_ids_event
-
+from app.services.ids_services import enforce_ids_throttle
 
 RESEND_COOLDOWN = timedelta(minutes=1)
 
@@ -65,8 +65,18 @@ def register_user(payload: UserRegister , db:Session = Depends(get_db)):
 
 @router.post("/verify-email")
 
-def verify_email(payload: VerifyEmailRequest, db:Session = Depends(get_db)):
+def verify_email(
+    payload: VerifyEmailRequest, 
+    request : Request,
+    db:Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email).first()
+
+    enforce_ids_throttle(
+        db,
+        source_ip=request.client.host if request.client else None,
+        user_id=user.id if user else None,
+    )
+
     if not user:
         raise HTTPException (status_code=400, detail= "User not Found")
 
@@ -84,6 +94,18 @@ def verify_email(payload: VerifyEmailRequest, db:Session = Depends(get_db)):
         raise HTTPException(status_code=400,detail="OTP expired. Please request a new one")
 
     if payload.otp_code.strip() != user.otp_code:
+        record_ids_event(
+        db,
+        event_type="otp_verification_failed",
+        severity="medium",
+        source_ip=request.client.host if request.client else None,
+        path=request.url.path,
+        method=request.method,
+        details="Email verification rejected an incorrect OTP",
+        attempted_email=user.email,
+        user_id=user.id,
+        context={"reason": "invalid_otp"},
+        )
         raise HTTPException(status_code=400, detail="Invalid OTP")
 
     user.is_verified = True
@@ -110,8 +132,17 @@ def verification_status(email: str, db: Session = Depends(get_db)):
     }
 
 @router.post("/resend-otp")
-def resend_otp(payload : ResendOtpRequest, db:Session = Depends(get_db)):
+def resend_otp(payload : ResendOtpRequest,
+               request:Request,
+               db:Session = Depends(get_db)):
     user = db.query(User).filter(User.email == payload.email).first()
+
+    enforce_ids_throttle(
+        db,
+        source_ip=request.client.host if request.client else None,
+        user_id=user.id if user else None,
+    )
+
     if not user:
         raise HTTPException(status_code=404, detail="User not found")
 
@@ -119,8 +150,23 @@ def resend_otp(payload : ResendOtpRequest, db:Session = Depends(get_db)):
         return {"message": "User is already verified"}
 
     now = datetime.now(timezone.utc)
+
     if user.otp_sent_at and now - user.otp_sent_at < RESEND_COOLDOWN:
         remaining_seconds = int((RESEND_COOLDOWN - (now - user.otp_sent_at)).total_seconds()) + 1
+
+        record_ids_event(
+        db,
+        event_type="otp_resend_cooldown",
+        severity="low",
+        source_ip=request.client.host if request.client else None,
+        path=request.url.path,
+        method=request.method,
+        details="OTP resend rejected during the cooldown period",
+        attempted_email=user.email,
+        user_id=user.id,
+        context={"retry_after_seconds": remaining_seconds},
+    )
+
         raise HTTPException(
             status_code=429,
             detail=f"Please wait {remaining_seconds} seconds before requesting another OTP",
@@ -151,6 +197,11 @@ def login_user(payload: UserLogin,
     
     user = db.query(User).filter(User.email== payload.email).first()
 
+    enforce_ids_throttle(
+        db,
+        source_ip=request.client.host if request.client else None,
+        user_id=user.id if user else None,
+    )
 
     if not user or not verify_client_hash(user.hashed_auth_hash,
                                           payload.auth_hash,
@@ -164,6 +215,8 @@ def login_user(payload: UserLogin,
             method=request.method,
             details=" Login rejectd because credentials were invalid",
             attempted_email=str(payload.email),
+            user_id=user.id if user else None,
+            context={"reason": "invalid_credentials"},
         )
         raise HTTPException(status_code=401 , detail="Invalid Credentials")
 

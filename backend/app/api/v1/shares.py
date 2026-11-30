@@ -5,7 +5,7 @@ from datetime import datetime, timezone
 from app.models.file import File
 from app.models.file_share import FileShare
 from app.schemas.share_schema import CreateShareRequest
-from fastapi import APIRouter , Depends , HTTPException
+from fastapi import APIRouter , Depends , HTTPException , Request
 from pydantic import EmailStr
 from sqlalchemy import func
 from sqlalchemy.orm import Session
@@ -16,15 +16,40 @@ from app.models.user import User
 from urllib.parse import quote
 from fastapi.responses import Response
 from app.services.storage_service import StorageService
-
+from app.services.ids_services import record_ids_event                                 
+from app.services.integrity_service import verify_ciphertext_checksum
 
 router = APIRouter(tags=["Shares"])
 
+def record_share_violation(
+    db: Session,
+    request: Request,
+    current_user: User,
+    share_id: int,
+    event_type: str,
+    reason: str,
+    severity: str = "medium",
+) -> None:
+    record_ids_event(
+        db,
+        event_type=event_type,
+        severity=severity,
+        source_ip=request.client.host if request.client else None,
+        path=request.url.path,
+        method=request.method,
+        details="Share access was denied",
+        user_id=current_user.id,
+        context={
+            "share_id": share_id,
+            "reason": reason,
+        },
+    )
+
+
 @router.get("/shares/recipient-key")
-
-
 def get_recipient_key(
     email:EmailStr,
+    request:Request,
     db:Session = Depends(get_db),
     current_user : User = Depends(get_current_user),
 ):
@@ -38,14 +63,31 @@ def get_recipient_key(
         .first()
     )
 
-    if recipient is None or recipient.id == current_user.id:
-        raise HTTPException(status_code=404 , detail="Recipient Not Found")
+    lookup_succeeded = (
+        recipient is not None and recipient.id != current_user.id
+    )
 
-    return{
+    record_ids_event(
+        db,
+        event_type="recipient_key_lookup",
+        severity="low",
+        source_ip=request.client.host if request.client else None,
+        path=request.url.path,
+        method=request.method,
+        details="Signed-in user requested a recipient public key",
+        user_id=current_user.id,
+        context={
+            "result": "found" if lookup_succeeded else "not_found",
+        },
+    )
+
+    if not lookup_succeeded:
+        raise HTTPException(status_code=404, detail="Recipient Not Found")
+
+    return {
         "recipient_id": recipient.id,
-        "public_key" : recipient.public_key,
+        "public_key": recipient.public_key,
     }
-
 
 def decode_packet_field(value: str, field: str, expected_length: int | None = None) -> bytes:
     try:
@@ -84,6 +126,7 @@ def mark_expired_shares_revoked(
 def create_file_share(
     file_id: int,
     payload: CreateShareRequest,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
@@ -115,6 +158,20 @@ def create_file_share(
         .first()
     )
     if file_record is None:
+        record_ids_event(
+            db,
+            event_type="share_modify_denied",
+            severity="medium",
+            source_ip=request.client.host if request.client else None,
+            path=request.url.path,
+            method=request.method,
+            details="User attempted to create a share for an unavailable file",
+            user_id=current_user.id,
+            context={
+                "file_id": file_id,
+                "reason": "not_owner_or_file_missing",
+            },
+        )
         raise HTTPException(status_code=404, detail="File not found")
 
     recipient = (
@@ -272,23 +329,32 @@ def list_incoming_shares(
 def get_active_share(
     db: Session,
     share_id: int,
-    recipient_id: str,
+    current_user: User,
+    request: Request,
 ) -> tuple[FileShare, File]:
     row = (
         db.query(FileShare, File)
         .join(File, File.id == FileShare.file_id)
-        .filter(
-            FileShare.id == share_id,
-            FileShare.recipient_id == recipient_id,
-            FileShare.revoked_at.is_(None),
-            File.is_deleted.is_(False),
-        )
+        .filter(FileShare.id == share_id)
         .first()
     )
+
     if row is None:
+        record_share_violation(
+            db, request, current_user, share_id,
+            "share_access_denied", "share_not_found",
+        )
         raise HTTPException(status_code=404, detail="Share not found")
 
-    share, _ = row
+    share, file_record = row
+
+    if share.recipient_id != current_user.id:
+        record_share_violation(
+            db, request, current_user, share_id,
+            "share_access_denied", "not_recipient",
+        )
+        raise HTTPException(status_code=404, detail="Share not found")
+
     now = datetime.now(timezone.utc)
     expires_at = share.expires_at
     if expires_at.tzinfo is None or expires_at.utcoffset() is None:
@@ -297,24 +363,51 @@ def get_active_share(
         expires_at = expires_at.astimezone(timezone.utc)
 
     if expires_at <= now:
-        share.revoked_at = now
-        db.commit()
+        if share.revoked_at is None:
+            share.revoked_at = now
+        record_share_violation(
+            db, request, current_user, share_id,
+            "expired_share_access", "share_expired",
+        )
         raise HTTPException(status_code=404, detail="Share not found")
 
-    return row
+    if share.revoked_at is not None:
+        record_share_violation(
+            db, request, current_user, share_id,
+            "revoked_share_access", "share_revoked",
+        )
+        raise HTTPException(status_code=404, detail="Share not found")
+
+    if file_record.is_deleted:
+        record_share_violation(
+            db, request, current_user, share_id,
+            "share_access_denied", "file_deleted",
+        )
+        raise HTTPException(status_code=404, detail="Share not found")
+
+    return share, file_record
+
+
 
 
 def get_active_download_share(
     db: Session,
     share_id: int,
-    recipient_id: str,
+    current_user: User,
+    request: Request,
 ) -> tuple[FileShare, File]:
-    share, file_record = get_active_share(db, share_id, recipient_id)
+    share, file_record = get_active_share(
+        db, share_id, current_user, request
+    )
+
     if share.permission != "download":
+        record_share_violation(
+            db, request, current_user, share_id,
+            "share_download_denied", "view_only_permission",
+        )
         raise HTTPException(status_code=403, detail="Download is not permitted")
 
     return share, file_record
-
 
 def get_share_access_info(share: FileShare, file_record: File) -> dict:
     return {
@@ -343,25 +436,46 @@ def get_share_access_info(share: FileShare, file_record: File) -> dict:
 @router.get("/shares/{share_id}/preview-info")
 def get_shared_preview_info(
     share_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    share, file_record = get_active_share(db, share_id, current_user.id)
+    share, file_record = get_active_share(
+        db, share_id, current_user, request
+    )
     return get_share_access_info(share, file_record)
 
 
 @router.get("/shares/{share_id}/preview")
 def preview_shared_ciphertext(
     share_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
-    _, file_record = get_active_share(db, share_id, current_user.id)
+    _, file_record = get_active_share(
+        db, share_id, current_user, request
+    )
     result = StorageService.download_file(file_record.object_key)
     if not result["success"]:
         raise HTTPException(
             status_code=502,
             detail="Unable to retrieve encrypted file from storage",
+        )
+
+    if not verify_ciphertext_checksum(
+        db,
+        file_id=file_record.id,
+        expected_checksum=file_record.checksum,
+        ciphertext=result["data"],
+        user_id=current_user.id,
+        source_ip=request.client.host if request.client else None,
+        path=request.url.path,
+        method=request.method,
+    ):
+        raise HTTPException(
+            status_code=502,
+            detail="Stored ciphertext failed its integrity check",
         )
 
     return Response(
@@ -373,11 +487,12 @@ def preview_shared_ciphertext(
 @router.get("/shares/{share_id}/download-info")
 def get_shared_download_info(
     share_id:int,
+    request: Request,
     db : Session = Depends(get_db),
     current_user : User = Depends(get_current_user),
 ):
     share, file_record = get_active_download_share(
-        db,share_id,current_user.id
+        db, share_id, current_user, request
     )
     return get_share_access_info(share, file_record)
 
@@ -386,11 +501,12 @@ def get_shared_download_info(
 @router.get("/shares/{share_id}/download")
 def download_shared_ciphertext(
     share_id : int,
+    request: Request,
     db:Session = Depends(get_db),
     current_user : User = Depends(get_current_user),
 ):
     _, file_record = get_active_download_share(
-        db, share_id , current_user.id
+        db, share_id, current_user, request
     )
 
     result = StorageService.download_file(file_record.object_key)
@@ -398,6 +514,21 @@ def download_shared_ciphertext(
         raise HTTPException(
             status_code= 502,
             detail= "Unable to retrive encrpyted file from storage",
+        )
+
+    if not verify_ciphertext_checksum(
+        db,
+        file_id=file_record.id,
+        expected_checksum=file_record.checksum,
+        ciphertext=result["data"],
+        user_id=current_user.id,
+        source_ip=request.client.host if request.client else None,
+        path=request.url.path,
+        method=request.method,
+    ):
+        raise HTTPException(
+            status_code=502,
+            detail="Stored ciphertext failed its integrity check",
         )
 
     return Response(
@@ -414,19 +545,28 @@ def download_shared_ciphertext(
 @router.delete("/shares/{share_id}")
 def revoke_share(
     share_id: int,
+    request: Request,
     db: Session = Depends(get_db),
     current_user: User = Depends(get_current_user),
 ):
     share = (
         db.query(FileShare)
-        .filter(
-            FileShare.id == share_id,
-            FileShare.owner_id == current_user.id,
-        )
+        .filter(FileShare.id == share_id)
         .first()
     )
 
     if share is None:
+        record_share_violation(
+            db, request, current_user, share_id,
+            "share_modify_denied", "share_not_found",
+        )
+        raise HTTPException(status_code=404, detail="Share not found")
+
+    if share.owner_id != current_user.id:
+        record_share_violation(
+            db, request, current_user, share_id,
+            "share_modify_denied", "not_owner",
+        )
         raise HTTPException(status_code=404, detail="Share not found")
 
     if share.revoked_at is None:

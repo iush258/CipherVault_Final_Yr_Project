@@ -18,7 +18,6 @@ import { Dashboard } from './pages/Dashboard/Dashboard';
 import { MyFiles } from './pages/MyFiles/MyFiles';
 import { SharedFiles } from './pages/SharedFiles/SharedFiles';
 import { Upload } from './pages/Upload/Upload';
-import { Security } from './pages/Security/Security';
 import { IntrusionDetection } from './pages/IntrusionDetection/IntrusionDetection';
 import { Profile } from './pages/Profile/Profile';
 import { Settings } from './pages/Settings/Settings';
@@ -58,7 +57,6 @@ function App() {
               <Route path="/files" element={<ProtectedRoute><MyFiles /></ProtectedRoute>} />
               <Route path="/shared" element={<ProtectedRoute><SharedFiles /></ProtectedRoute>} />
               <Route path="/upload" element={<ProtectedRoute><Upload /></ProtectedRoute>} />
-              <Route path="/security" element={<ProtectedRoute><Security /></ProtectedRoute>} />
               <Route path="/ids" element={<ProtectedRoute><IntrusionDetection /></ProtectedRoute>} />
               <Route path="/profile" element={<ProtectedRoute><Profile /></ProtectedRoute>} />
               <Route path="/settings" element={<ProtectedRoute><Settings /></ProtectedRoute>} />

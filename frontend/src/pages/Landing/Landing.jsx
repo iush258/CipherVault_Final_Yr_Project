@@ -171,10 +171,10 @@ export const Landing = () => {
             initial={{ opacity: 0, scale: 0.95 }}
             animate={{ opacity: 1, scale: 1 }}
             transition={{ duration: 0.4 }}
-            className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
+            className="inline-flex max-w-full flex-wrap items-center justify-center gap-1.5 px-3 py-1 rounded-full text-[10px] sm:text-xs font-bold bg-blue-500/10 text-blue-600 dark:text-blue-400 border border-blue-500/20"
           >
             <Sparkles className="w-3.5 h-3.5" />
-            <span>Open-Source · Zero-Knowledge · AES-256-GCM Authenticated Encryption</span>
+            <span className="whitespace-normal">Open-Source · Zero-Knowledge · AES-256-GCM Authenticated Encryption</span>
           </motion.div>
 
           <motion.h1 

@@ -12,7 +12,6 @@ import {
   HardDrive,
   Share2,
   UploadCloud,
-  ShieldCheck,
   User,
   Settings,
   Terminal,
@@ -43,7 +42,6 @@ export const Sidebar = ({ isOpen, toggleSidebar }) => {
     { name: 'My Files', path: '/files', icon: HardDrive },
     { name: 'Shared Files', path: '/shared', icon: Share2 },
     { name: 'Upload', path: '/upload', icon: UploadCloud },
-    { name: 'Security Dashboard', path: '/security', icon: ShieldCheck },
     { name: 'IDS Monitor', path: '/ids', icon: ShieldAlert },
     { name: 'Profile', path: '/profile', icon: User },
     { name: 'Settings', path: '/settings', icon: Settings },
@@ -60,7 +58,7 @@ export const Sidebar = ({ isOpen, toggleSidebar }) => {
 
   return (
     <aside
-      className={`fixed inset-y-0 left-0 z-40 w-64 border-r border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0c121e] flex flex-col justify-between transition-transform duration-300 lg:translate-x-0 ${
+      className={`fixed inset-y-0 left-0 z-40 w-64 max-h-dvh overflow-y-auto border-r border-slate-200 bg-white dark:border-slate-800/80 dark:bg-[#0c121e] flex flex-col justify-between transition-transform duration-300 lg:translate-x-0 ${
         isOpen ? 'translate-x-0' : '-translate-x-full'
       }`}
     >
@@ -120,11 +118,9 @@ export const Sidebar = ({ isOpen, toggleSidebar }) => {
         </div>
 
         <div className="flex items-center gap-3">
-          <img
-            src={user?.avatarUrl}
-            alt={user?.name}
-            className="w-9 h-9 rounded-full object-cover ring-2 ring-slate-200 dark:ring-slate-800"
-          />
+          <div className="w-9 h-9 rounded-full flex items-center justify-center bg-blue-500/10 text-blue-500 ring-2 ring-slate-200 dark:ring-slate-800">
+            <User className="w-4 h-4" aria-hidden="true" />
+          </div>
           <div className="flex-1 min-w-0">
             <h4 className="text-xs font-bold text-slate-800 dark:text-slate-200 truncate">{user?.name}</h4>
             <span className="text-[10px] text-slate-500 dark:text-slate-400 font-medium tracking-wider uppercase block">{user?.role}</span>

@@ -16,10 +16,14 @@
 @layer base {
   html {
     scroll-behavior: smooth;
+    min-width: 320px;
   }
 
   /* Light mode base */
   body {
+    min-width: 320px;
+    width: 100%;
+    max-width: 100%;
     font-family: var(--font-sans);
     background-color: #f8fafc;
     color: #0f172a;
@@ -27,10 +31,33 @@
     transition: background-color 0.2s ease, color 0.2s ease;
   }
 
+  button,
+  a,
+  input,
+  select,
+  textarea {
+    -webkit-tap-highlight-color: transparent;
+  }
+
+  input,
+  select,
+  textarea {
+    max-width: 100%;
+  }
+
   /* Dark mode base — applied when .dark is on <html> */
   .dark body {
     background-color: #070b13;
     color: #f1f5f9;
+  }
+}
+
+/* iOS Safari zooms the page when a focused form control uses text below 16px. */
+@media (max-width: 767px) {
+  input,
+  select,
+  textarea {
+    font-size: 16px;
   }
 }
 

@@ -10,7 +10,7 @@ export const DashboardLayout = ({ children, onSearch }) => {
   const toggleSidebar = () => setSidebarOpen(!sidebarOpen);
 
   return (
-    <div className="min-h-screen bg-slate-50 dark:bg-[#070b13] flex">
+    <div className="min-h-dvh bg-slate-50 dark:bg-[#070b13] flex">
       <Sidebar isOpen={sidebarOpen} toggleSidebar={toggleSidebar} />
 
       {sidebarOpen && (
@@ -22,7 +22,7 @@ export const DashboardLayout = ({ children, onSearch }) => {
 
       <div className="flex-1 flex flex-col lg:pl-64 min-w-0">
         <Navbar toggleSidebar={toggleSidebar} onSearch={onSearch} />
-        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-y-auto max-w-7xl w-full mx-auto page-enter">
+        <main className="flex-1 min-w-0 p-3 sm:p-6 lg:p-8 overflow-y-auto max-w-7xl w-full mx-auto page-enter">
           {children}
         </main>
       </div>

@@ -9,7 +9,6 @@ export const AuthProvider = ({ children }) => {
   const [user, setUser] = useState(null);
   const [keys, setKeys] = useState(null);
   const [authReady, setAuthReady] = useState(false);
-  const [securityScore, setSecurityScore] = useState(94);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -236,13 +235,11 @@ export const AuthProvider = ({ children }) => {
         keys,
         authReady,
         loading,
-        securityScore,
         login,
         unlockKeys,
         register,
         logout,
         updateProfile,
-        setSecurityScore,
         isAuthenticated: Boolean(user?.is_verified),
         isAdmin: user?.role === 'Admin'
       }}

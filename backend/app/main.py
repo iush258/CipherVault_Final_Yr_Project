@@ -12,6 +12,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.api.v1.auth import router as auth_router
+from app.api.v1.ids import router as ids_router
 from app.api.v1.file import router as file_router
 from app.api.v1.folder import router as folder_router
 from app.api.v1.shares import (mark_expired_shares_revoked,
@@ -68,6 +69,7 @@ app.add_middleware(
 app.include_router(file_router)
 app.include_router(folder_router)
 app.include_router(auth_router)
+app.include_router(ids_router)
 app.include_router(shares_router)
 app.include_router(honeypot_router)
 

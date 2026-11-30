@@ -1,16 +1,24 @@
+import os
 import unittest
 from datetime import datetime, timedelta, timezone
-from unittest.mock import MagicMock
+from types import SimpleNamespace
+from unittest.mock import MagicMock, patch
 
 from fastapi import HTTPException
+from minio import Minio
 
-from app.api.v1.shares import (
-    get_active_download_share,
-    get_active_share,
-    list_incoming_shares,
-    list_outgoing_shares,
-    mark_expired_shares_revoked,
+os.environ.setdefault(
+    "JWT_SECRET_KEY",
+    "unit-test-only-jwt-secret-not-for-production-0123456789",
 )
+with patch.object(Minio, "bucket_exists", return_value=True):
+    from app.api.v1.shares import (
+        get_active_download_share,
+        get_active_share,
+        list_incoming_shares,
+        list_outgoing_shares,
+        mark_expired_shares_revoked,
+    )
 
 
 class SharedAccessTests(unittest.TestCase):
@@ -22,30 +30,42 @@ class SharedAccessTests(unittest.TestCase):
 
         self.share = MagicMock()
         self.share.permission = "view"
+        self.share.recipient_id = "recipient-1"
         self.share.expires_at = datetime.now(timezone.utc) + timedelta(days=1)
         self.share.revoked_at = None
         self.file_record = MagicMock()
+        self.file_record.is_deleted = False
         self.query.first.return_value = (self.share, self.file_record)
+        self.current_user = SimpleNamespace(id="recipient-1")
+        self.request = MagicMock()
+        self.request.client.host = "127.0.0.1"
+        self.request.url.path = "/shares/4/preview-info"
+        self.request.method = "GET"
 
     def test_active_view_share_can_be_used_for_preview(self):
         share, file_record = get_active_share(
             self.db,
             share_id=4,
-            recipient_id="recipient-1",
+            current_user=self.current_user,
+            request=self.request,
         )
 
         self.assertIs(share, self.share)
         self.assertIs(file_record, self.file_record)
 
     def test_view_share_cannot_use_download_access(self):
-        with self.assertRaises(HTTPException) as error:
-            get_active_download_share(
-                self.db,
-                share_id=4,
-                recipient_id="recipient-1",
-            )
+        with patch("app.api.v1.shares.record_share_violation") as log_violation:
+            with self.assertRaises(HTTPException) as error:
+                get_active_download_share(
+                    self.db,
+                    share_id=4,
+                    current_user=self.current_user,
+                    request=self.request,
+                )
 
         self.assertEqual(error.exception.status_code, 403)
+        self.assertEqual(log_violation.call_args.args[4], "share_download_denied")
+        self.assertEqual(log_violation.call_args.args[5], "view_only_permission")
 
     def test_download_share_can_use_download_access(self):
         self.share.permission = "download"
@@ -53,7 +73,8 @@ class SharedAccessTests(unittest.TestCase):
         share, file_record = get_active_download_share(
             self.db,
             share_id=4,
-            recipient_id="recipient-1",
+            current_user=self.current_user,
+            request=self.request,
         )
 
         self.assertIs(share, self.share)
@@ -62,28 +83,65 @@ class SharedAccessTests(unittest.TestCase):
     def test_missing_share_is_not_accessible(self):
         self.query.first.return_value = None
 
-        with self.assertRaises(HTTPException) as error:
-            get_active_share(
-                self.db,
-                share_id=4,
-                recipient_id="recipient-1",
-            )
+        with patch("app.api.v1.shares.record_share_violation") as log_violation:
+            with self.assertRaises(HTTPException) as error:
+                get_active_share(
+                    self.db,
+                    share_id=4,
+                    current_user=self.current_user,
+                    request=self.request,
+                )
 
         self.assertEqual(error.exception.status_code, 404)
+        self.assertEqual(log_violation.call_args.args[4], "share_access_denied")
+        self.assertEqual(log_violation.call_args.args[5], "share_not_found")
+
+    def test_non_recipient_access_is_denied_and_logged(self):
+        self.current_user = SimpleNamespace(id="other-user")
+
+        with patch("app.api.v1.shares.record_share_violation") as log_violation:
+            with self.assertRaises(HTTPException) as error:
+                get_active_share(
+                    self.db,
+                    share_id=4,
+                    current_user=self.current_user,
+                    request=self.request,
+                )
+
+        self.assertEqual(error.exception.status_code, 404)
+        self.assertEqual(log_violation.call_args.args[4], "share_access_denied")
+        self.assertEqual(log_violation.call_args.args[5], "not_recipient")
 
     def test_expired_share_is_denied_and_marked_revoked(self):
         self.share.expires_at = datetime.now(timezone.utc) - timedelta(seconds=1)
 
-        with self.assertRaises(HTTPException) as error:
-            get_active_share(
-                self.db,
-                share_id=4,
-                recipient_id="recipient-1",
-            )
+        with patch("app.api.v1.shares.record_share_violation") as log_violation:
+            with self.assertRaises(HTTPException) as error:
+                get_active_share(
+                    self.db,
+                    share_id=4,
+                    current_user=self.current_user,
+                    request=self.request,
+                )
 
         self.assertEqual(error.exception.status_code, 404)
         self.assertIsNotNone(self.share.revoked_at)
-        self.db.commit.assert_called_once()
+        self.assertEqual(log_violation.call_args.args[4], "expired_share_access")
+
+    def test_revoked_share_access_is_logged(self):
+        self.share.revoked_at = datetime.now(timezone.utc)
+
+        with patch("app.api.v1.shares.record_share_violation") as log_violation:
+            with self.assertRaises(HTTPException) as error:
+                get_active_share(
+                    self.db,
+                    share_id=4,
+                    current_user=self.current_user,
+                    request=self.request,
+                )
+
+        self.assertEqual(error.exception.status_code, 404)
+        self.assertEqual(log_violation.call_args.args[4], "revoked_share_access")
 
     def test_expired_shares_are_marked_revoked_by_cleanup(self):
         self.query.update.return_value = 2
